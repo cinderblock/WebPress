@@ -1,0 +1,7 @@
+{
+  "name": "WebPress",
+  "tagline": "Publish like it's static.",
+  "description": "WebPress is a WordPress replacement for essentially-static sites — prerendered pages, content in git, and an in-browser WYSIWYG editor for everyone else.",
+  "url": "https://webpress.example.com",
+  "timezone": "America/Los_Angeles"
+}

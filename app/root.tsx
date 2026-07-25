@@ -1,6 +1,8 @@
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import "@fontsource-variable/inter/index.css";
 import "./styles/global.css";
+import { Header } from "~/components/Header";
+import { Footer } from "~/components/Footer";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -8,16 +10,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link
-          rel="icon"
-          href="/favicon-light.svg"
-          media="(prefers-color-scheme: light)"
-        />
-        <link
-          rel="icon"
-          href="/favicon-dark.svg"
-          media="(prefers-color-scheme: dark)"
-        />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <Meta />
         <Links />
         {import.meta.env.DEV && (
@@ -29,7 +22,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         )}
       </head>
       <body>
+        <a href="#main" className="skip-link">
+          Skip to content
+        </a>
+        <Header />
         {children}
+        <Footer />
         <ScrollRestoration />
         <Scripts />
       </body>

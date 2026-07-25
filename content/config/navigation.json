@@ -1,0 +1,13 @@
+[
+  { "label": "About", "to": "/about/" },
+  {
+    "label": "Docs",
+    "children": [
+      { "label": "Getting Started", "to": "/docs/getting-started/" },
+      { "label": "Content Model", "to": "/docs/content-model/" },
+      { "label": "Editing", "to": "/docs/editing/" }
+    ]
+  },
+  { "label": "Blog", "to": "/blog" },
+  { "label": "Calendar", "to": "/calendar" }
+]

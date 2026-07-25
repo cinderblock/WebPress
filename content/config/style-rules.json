@@ -1,0 +1,25 @@
+[
+  {
+    "id": "brand-casing",
+    "level": "error",
+    "pattern": "\\b(?:Webpress|WEBPRESS|webPress)\\b",
+    "message": "Brand casing: the project name is written WebPress (capital W, capital P)",
+    "suggest": "WebPress"
+  },
+  {
+    "id": "gendered-chairman",
+    "level": "warn",
+    "pattern": "\\bchairman\\b",
+    "flags": "i",
+    "message": "Prefer 'chair'",
+    "suggest": "chair"
+  },
+  {
+    "id": "gendered-you-guys",
+    "level": "warn",
+    "pattern": "\\byou guys\\b",
+    "flags": "i",
+    "message": "Prefer 'you all' / 'folks'",
+    "suggest": "folks"
+  }
+]

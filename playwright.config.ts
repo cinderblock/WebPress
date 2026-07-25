@@ -8,7 +8,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: "html",
   use: {
-    baseURL: "http://localhost:5173",
+    baseURL: "http://localhost:9797",
     trace: "on-first-retry",
   },
   projects: [
@@ -27,7 +27,10 @@ export default defineConfig({
   ],
   webServer: {
     command: "bun run dev",
-    url: "http://localhost:5173",
+    url: "http://localhost:9797",
     reuseExistingServer: !process.env.CI,
+    // `bun run dev` assembles content (build:content) before Vite boots, so
+    // allow generous startup time under load / on a large content tree.
+    timeout: 180_000,
   },
 });
