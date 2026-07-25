@@ -57,10 +57,24 @@ editor/
   dist/                 # Vite build output (git-ignored)
 ```
 
+## Security
+
+Editor requests are authenticated by **verifying the Cloudflare Access JWT**
+(`Cf-Access-Jwt-Assertion`) against the team's JWKS, pinning the application
+`aud` — set `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` (via `setup:editor`) on
+any internet-exposed deploy. Without them the Worker falls back to trusting the
+injected email header, which is only safe for local `wrangler dev`. Because the
+JWT can't be forged, verification holds even if the Worker is reachable off its
+Access-gated hostname — but you should still disable its `*.workers.dev` route
+so there's no un-gated path. Writes are scoped to
+`content/{pages,posts,events,config}/**.md` server-side (`isEditablePath`), so
+an editor can't commit build config, workflows, or scripts to a draft branch
+that a preview build would execute.
+
 ## Next
 
-Full Access JWT verification, new-file creation, structured event fields,
-config (.json) editing, GitLab adapter (the `GIT_HOST` seam is already there).
+New-file creation, structured event fields, config (.json) editing, GitLab
+adapter (the `GIT_HOST` seam is already there).
 
 ## Develop
 

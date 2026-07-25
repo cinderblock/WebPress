@@ -123,6 +123,16 @@ export interface RawItem {
 
 const CONTENT_RE = /^content\/(pages|posts|events|config)\/.+\.md$/;
 
+/**
+ * Whether an editor-supplied path is an editable content file. The editor may
+ * only read/write `content/{pages,posts,events,config}/**.md` — this is the
+ * write-scope boundary that keeps an editor from committing build config,
+ * workflows, or scripts to their draft branch (which a Workers Build preview
+ * would then execute). Enforce on EVERY user-supplied path server-side.
+ */
+export const isEditablePath = (p: string): boolean =>
+  CONTENT_RE.test(p) && !p.includes("..") && !p.includes("\\");
+
 /** A GitHub client bound to one installation token (mint once per request). */
 export async function createGitHub(env: GhEnv) {
   const [owner, repo] = (env.GH_REPO ?? "").split("/");

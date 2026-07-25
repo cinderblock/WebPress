@@ -221,14 +221,13 @@ async function stepAccessVars(): Promise<void> {
   console.log("      will use (Google, GitHub, Microsoft, …); attach the");
   console.log("      'WebPress editors' policy.");
   console.log(
-    c.dim(
-      "   The two values below are OPTIONAL — only for stricter JWT pinning (a",
-    ),
+    "   Set BOTH values below: the editor verifies the Access JWT against them,",
   );
   console.log(
-    c.dim(
-      "   later hardening step). The editor uses the Access-injected email for now.",
-    ),
+    "   which is the actual auth boundary. Without them it trusts the injected",
+  );
+  console.log(
+    "   email header unverified — only safe for local dev, NOT an exposed deploy.",
   );
   console.log(
     c.dim(
@@ -238,13 +237,13 @@ async function stepAccessVars(): Promise<void> {
   const team = await askValue(
     "Access team domain",
     TEAM,
-    "optional — Enter to skip; e.g. yourteam.cloudflareaccess.com",
+    "e.g. yourteam.cloudflareaccess.com",
     getVar(t, "CF_ACCESS_TEAM_DOMAIN"),
   );
   const aud = await askValue(
     "Access application AUD",
     AUD,
-    "optional — Enter to skip; 64 hex chars",
+    "64 hex chars",
     getVar(t, "CF_ACCESS_AUD"),
   );
   const teamHost = team.replace(/^https?:\/\//i, "").replace(/\/$/, "");

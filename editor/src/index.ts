@@ -9,7 +9,7 @@
  * (editor/web → editor/dist) served by the Static Assets binding.
  */
 
-import { createGitHub, type Author } from "./git/github";
+import { createGitHub, isEditablePath } from "./git/github";
 import {
   branchName,
   parseMarkdown,
@@ -17,6 +17,7 @@ import {
   validBranchName,
 } from "./content/serialize";
 import { fixText, lintText, type StyleRule } from "./content/lint";
+import { authenticate, AuthError } from "./auth";
 
 export interface Env {
   GIT_HOST?: "github" | "gitlab";
@@ -29,14 +30,6 @@ export interface Env {
   GITLAB_PROJECT_ID?: string;
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
-}
-
-/** Access injects the authenticated email; see plan for JWT-verification hardening. */
-function editor(request: Request): Author {
-  const email =
-    request.headers.get("Cf-Access-Authenticated-User-Email") ??
-    "editor@webpress";
-  return { name: email, email };
 }
 
 const json = (data: unknown, status = 200) =>
@@ -84,8 +77,11 @@ async function handleApi(
 ): Promise<Response> {
   const url = new URL(request.url);
 
-  // Identity comes straight from the Access-injected header — no git needed.
-  if (path === "/api/me") return json(editor(request));
+  // Verify the Cloudflare Access JWT (when configured) before anything else.
+  const who = await authenticate(request, env);
+
+  // Identity comes straight from the verified token — no git needed.
+  if (path === "/api/me") return json(who);
 
   const gh = await createGitHub(env);
 
@@ -103,8 +99,9 @@ async function handleApi(
     const base =
       url.searchParams.get("base") || env.EDITOR_DEFAULT_BASE || "master";
     if (!p) return json({ error: "path required" }, 400);
+    if (!isEditablePath(p)) return json({ error: "path not editable" }, 400);
     // Serve the editor's drafted version when one exists, else the base copy.
-    const draft = branchName(editor(request).email, base);
+    const draft = branchName(who.email, base);
     let ref = base;
     let fromDraft = false;
     if (await gh.branchExists(draft)) {
@@ -141,7 +138,7 @@ async function handleApi(
   if (path === "/api/status") {
     const base =
       url.searchParams.get("base") || env.EDITOR_DEFAULT_BASE || "master";
-    const draft = branchName(editor(request).email, base);
+    const draft = branchName(who.email, base);
     if (!(await gh.branchExists(draft)))
       return json({ base, draft, exists: false, changed: [], pr: null });
     const [changed, pr] = await Promise.all([
@@ -171,7 +168,7 @@ async function handleApi(
       body: string;
     };
     if (!p || !base) return json({ error: "base and path required" }, 400);
-    const who = editor(request);
+    if (!isEditablePath(p)) return json({ error: "path not editable" }, 400);
     const branch = branchName(who.email, base);
     await gh.ensureBranch(branch, base);
     // Normalize (serializeMarkdown), then AUTO-FIX every style rule with a
@@ -231,7 +228,6 @@ async function handleApi(
       title?: string;
     };
     if (!base) return json({ error: "base required" }, 400);
-    const who = editor(request);
     const draft = branchName(who.email, base);
     if (!(await gh.branchExists(draft)))
       return json({ error: "no draft to publish" }, 400);
@@ -261,7 +257,7 @@ async function handleApi(
   if (path === "/api/discard" && request.method === "POST") {
     const { base } = (await request.json()) as { base: string };
     if (!base) return json({ error: "base required" }, 400);
-    const draft = branchName(editor(request).email, base);
+    const draft = branchName(who.email, base);
     if (await gh.branchExists(draft)) await gh.deleteBranch(draft);
     return json({ discarded: draft });
   }
@@ -278,7 +274,12 @@ export default {
       try {
         return await handleApi(request, env, url.pathname);
       } catch (e) {
-        return json({ error: (e as Error).message }, 500);
+        if (e instanceof AuthError)
+          return json({ error: "Not authorized." }, 403);
+        // Log the detail (observability) but don't leak raw upstream/GitHub
+        // error text — including tokens/status bodies — to the client.
+        console.error("api error", e);
+        return json({ error: "Internal error." }, 500);
       }
     }
     // Non-API paths are served by the Static Assets binding (run_worker_first
