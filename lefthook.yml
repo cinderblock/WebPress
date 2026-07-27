@@ -13,3 +13,8 @@ pre-commit:
     # tree — and `git ls-files` already reflects what's staged.
     - name: windows-safe paths
       run: bun run scripts/check-paths.ts
+
+    # Curly quotes (macOS autocorrect) and invisible/bidi characters. Cheap
+    # enough to run over the whole tree, and `--fix` resolves every hit.
+    - name: character hygiene
+      run: bun run scripts/check-chars.ts

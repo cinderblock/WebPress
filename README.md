@@ -91,6 +91,10 @@ plugin is a reviewable diff.
 | `sections`    | render into a theme slot (e.g. the home page)                      |
 | `emit`        | derive extra outputs from the finished build (feeds, indexes, …)   |
 
+The bundled `typography` plugin is the smallest example of the `markdown`
+hook — it's a config object wrapping `remark-smartypants`, and that's the
+whole plugin.
+
 Because markdown rendering is remark/rehype, a plugin can carry existing
 remark/rehype plugins along and inherit that whole ecosystem.
 
@@ -125,14 +129,27 @@ Other scripts: `bun run typecheck`, `bun run fmt`, `bun run test`,
 `bun run test:unit`, `bun run lint:content`. Append `?light` to any URL in dev
 to force light mode.
 
-### Cross-platform paths
+### Consistency checks
 
-`bun run check:paths` rejects filenames a Windows checkout can't represent —
-reserved device names (`con.md`, `aux/`), the characters `< > : " | ? *`,
-control characters, trailing dots/spaces, paths that collide case-insensitively,
-and `Index.tsx`-style names that shadow a directory's `index` module. It runs
-in CI and pre-commit, so a contributor on Linux or macOS finds out before the
-bad path reaches anyone's Windows machine.
+Two guards run in CI and pre-commit, because both catch things that are
+invisible in review and only break for _someone else_:
+
+- **`bun run check:paths`** — filenames a Windows checkout can't represent:
+  reserved device names (`con.md`, `aux/`), the characters `< > : " | ? *`,
+  control characters, trailing dots/spaces, case-insensitive collisions, and
+  `Index.tsx`-style names that shadow a directory's `index` module.
+- **`bun run check:chars`** — curly quotes and primes (editor autocorrect
+  silently swaps `'` for `'`, so identical-looking text stops matching in
+  greps and diffs), plus invisible characters: non-breaking spaces,
+  zero-width spaces, BOMs, soft hyphens, and bidirectional overrides (the
+  "Trojan Source" class, where displayed code differs from what compiles).
+  `--fix` applies every correction.
+
+`check:chars` is a denylist, not an ASCII rule: em dashes, ellipses, accented
+letters, and emoji are house style and pass untouched. **Write straight
+quotes in source** — the `typography` plugin renders them as proper curly
+quotes in the HTML, so the source stays greppable and the output still reads
+like it was typeset.
 
 ## Deployment — Cloudflare Workers Static Assets
 

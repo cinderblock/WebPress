@@ -11,6 +11,7 @@ import blog from "./plugins/blog";
 import events from "./plugins/events";
 import pages from "./plugins/pages";
 import sitemap from "./plugins/sitemap";
+import typography from "./plugins/typography";
 
 export default defineConfig({
   plugins: [
@@ -25,5 +26,8 @@ export default defineConfig({
     blog(),
     events(),
     sitemap(),
+    // Renders the ASCII punctuation authors type (straight quotes, --, ...)
+    // as real typography in the HTML. Source stays plain; output reads well.
+    typography(),
   ],
 });

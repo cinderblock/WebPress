@@ -38,6 +38,10 @@ jobs:
       - name: Windows-safe paths
         run: bun run check:paths
 
+      # Smart quotes from editor autocorrect, plus invisible/bidi characters.
+      - name: Character hygiene
+        run: bun run check:chars
+
       - name: Unit tests
         run: bun run test:unit
 
