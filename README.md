@@ -122,7 +122,17 @@ bun run preview      # preview the built static site
 ```
 
 Other scripts: `bun run typecheck`, `bun run fmt`, `bun run test`,
-`bun run lint:content`. Append `?light` to any URL in dev to force light mode.
+`bun run test:unit`, `bun run lint:content`. Append `?light` to any URL in dev
+to force light mode.
+
+### Cross-platform paths
+
+`bun run check:paths` rejects filenames a Windows checkout can't represent —
+reserved device names (`con.md`, `aux/`), the characters `< > : " | ? *`,
+control characters, trailing dots/spaces, paths that collide case-insensitively,
+and `Index.tsx`-style names that shadow a directory's `index` module. It runs
+in CI and pre-commit, so a contributor on Linux or macOS finds out before the
+bad path reaches anyone's Windows machine.
 
 ## Deployment — Cloudflare Workers Static Assets
 

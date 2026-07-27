@@ -34,6 +34,13 @@ jobs:
       - name: Format check
         run: bun run fmt:check
 
+      # Contributors on Linux/macOS can create paths Windows cannot check out.
+      - name: Windows-safe paths
+        run: bun run check:paths
+
+      - name: Unit tests
+        run: bun run test:unit
+
       - name: Type check
         run: bun run typecheck
 

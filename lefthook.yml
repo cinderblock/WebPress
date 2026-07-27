@@ -6,3 +6,10 @@ pre-commit:
       # --no-error-on-unmatched-pattern: a staged batch may be entirely under
       # content/ (ignored via .prettierignore); don't fail when all are excluded.
       run: bunx oxfmt --check --no-error-on-unmatched-pattern {staged_files}
+
+    # Catches filenames that a Windows checkout can't represent (reserved
+    # names, illegal characters, case collisions). Not scoped to
+    # {staged_files}: collisions are between paths, so it needs the whole
+    # tree — and `git ls-files` already reflects what's staged.
+    - name: windows-safe paths
+      run: bun run scripts/check-paths.ts
