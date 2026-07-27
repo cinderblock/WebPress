@@ -1,15 +1,12 @@
 import type { MetaFunction } from "react-router";
 import { Link } from "react-router";
-import { postsIndex } from "~/lib/data";
 import { shortDate } from "~/lib/format";
 import { SITE } from "~/lib/site";
+import { postsIndex } from "./data";
 
 export const meta: MetaFunction = () => [
   { title: `Blog · ${SITE.name}` },
-  {
-    name: "description",
-    content: `News and updates from ${SITE.name}.`,
-  },
+  { name: "description", content: `News and updates from ${SITE.name}.` },
 ];
 
 export default function Blog() {

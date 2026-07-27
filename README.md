@@ -17,8 +17,12 @@ is overkill. WebPress flips the model:
   Monaco) that commits to a draft branch through a GitHub App and opens a PR.
   Contributors never see git; maintainers get reviewable changes. See
   **[docs/editing.md](docs/editing.md)**.
-- **Events without a plugin** — recurring series are ONE file with a
-  `repeats:` rule, expanded into dated instances by the daily rebuild.
+- **Plugins, not forks** — pages, blog, events, and sitemap are all plugins
+  built on a public API. Add one and it wires up its own content type, routes,
+  prerendered URLs, and home-page section; remove one and it takes them all
+  with it. See [Plugins](#plugins).
+- **Events without an events plugin's worth of tables** — recurring series are
+  ONE file with a `repeats:` rule, expanded into dated instances at build.
 - **WordPress migration built in** — a one-shot importer pulls pages, posts,
   and events (The Events Calendar supported) out of the WP REST API and
   preserves the old URLs.
@@ -44,27 +48,69 @@ These files are the **source of truth**. The aggregate JSON the app imports
 is a generated, git-ignored build artifact (`content/generated/`) — never
 hand-edited, never committed.
 
-| Script                        | Command                 | What it does                                                                                                                           |
-| ----------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/fetch-wp-content.ts` | `bun run migrate <url>` | One-time migration: pulls a WordPress site (`WP_SITE` env or CLI arg) into the per-item Markdown tree above.                           |
-| `scripts/build-content.ts`    | `bun run build:content` | Network-free. Renders Markdown → HTML, expands recurring events, assembles `content/generated/*.json` plus `sitemap.xml`/`robots.txt`. |
-| `scripts/lint-content.ts`     | `bun run lint:content`  | House-style checks from `content/config/style-rules.json`. `--fix` applies suggestions. The in-browser editor runs the same rules.     |
+| Script                        | Command                 | What it does                                                                                                                       |
+| ----------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/fetch-wp-content.ts` | `bun run migrate <url>` | One-time migration: pulls a WordPress site (`WP_SITE` env or CLI arg) into the per-item Markdown tree above.                       |
+| `scripts/build-content.ts`    | `bun run build:content` | Runs the plugin build (`webpress/build.ts`): Markdown → HTML, collections → `content/generated/*`, then each plugin's emit hook.   |
+| `scripts/lint-content.ts`     | `bun run lint:content`  | House-style checks from `content/config/style-rules.json`. `--fix` applies suggestions. The in-browser editor runs the same rules. |
 
 Site identity (name, tagline, canonical URL, timezone) and navigation are
 data in `content/config/` — the layout/structure stays in code.
 
+## Plugins
+
+Everything above the kernel is a plugin, listed in **`webpress.config.ts`**:
+
+```ts
+export default defineConfig({
+  plugins: [
+    pages({ exclude: ["/", "/blog", "/calendar"] }),
+    blog(),
+    events(),
+    sitemap(),
+  ],
+});
+```
+
+Comment out `events()` and the calendar route, every event detail page, the
+home-page events strip, and the event URLs in the sitemap all disappear —
+no other file changes.
+
+Plugins are typed TS modules in `plugins/<name>/`, each self-contained (build
+hooks _and_ its route components). The model is Astro integrations, not
+WordPress hooks: explicit registration, no runtime discovery, no hook-name
+strings — so everything is type-checked and tree-shaken, and installing a
+plugin is a reviewable diff.
+
+| Hook          | What it does                                                       |
+| ------------- | ------------------------------------------------------------------ |
+| `collections` | own a `content/<dir>` tree: frontmatter → records → generated JSON |
+| `markdown`    | add remark/rehype plugins to the shared processor                  |
+| `routes`      | contribute React Router routes and prerendered URLs                |
+| `documents`   | register a collection as path-addressable documents                |
+| `sections`    | render into a theme slot (e.g. the home page)                      |
+| `emit`        | derive extra outputs from the finished build (feeds, indexes, …)   |
+
+Because markdown rendering is remark/rehype, a plugin can carry existing
+remark/rehype plugins along and inherit that whole ecosystem.
+
+The kernel (`webpress/`) owns the content loader, build orchestrator, markdown
+pipeline, theme shell, and the catch-all document route. It knows nothing
+about pages, posts, or events.
+
 ## Routes
 
-| Path        | Route                 | Notes                                                  |
-| ----------- | --------------------- | ------------------------------------------------------ |
-| `/`         | `routes/home.tsx`     | Landing: hero, features, upcoming events, latest posts |
-| `/calendar` | `routes/calendar.tsx` | Client-side filter + search over upcoming events       |
-| `/blog`     | `routes/blog.tsx`     | Post index                                             |
-| `/event/*`  | `routes/event.tsx`    | Event detail pages (incl. expanded series instances)   |
-| `*`         | `routes/content.tsx`  | Every page + post, matched by pathname; 404 otherwise  |
+| Path        | Owner                     | Notes                                                |
+| ----------- | ------------------------- | ---------------------------------------------------- |
+| `/`         | theme (`routes/home.tsx`) | Hero + features, then plugin-contributed sections    |
+| `/blog`     | `plugins/blog`            | Post index                                           |
+| `/calendar` | `plugins/events`          | Client-side filter + search over upcoming events     |
+| `/event/*`  | `plugins/events`          | Event detail pages (incl. expanded series instances) |
+| `*`         | kernel document route     | Any registered document by pathname; 404 otherwise   |
 
-All paths are enumerated in `react-router.config.ts` and prerendered to
-static HTML at build.
+`app/routes.ts` assembles these from the plugin list, and the build writes the
+full prerender list that `react-router.config.ts` reads — every URL becomes
+static HTML.
 
 ## Getting started
 

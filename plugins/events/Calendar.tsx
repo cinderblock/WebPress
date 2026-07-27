@@ -1,10 +1,10 @@
 import type { MetaFunction } from "react-router";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { upcomingEvents } from "~/lib/data";
 import { dateParts, isUpcoming, longDate, time, tzAbbrev } from "~/lib/format";
 import { useNow } from "~/lib/useNow";
 import { SITE } from "~/lib/site";
+import { upcomingEvents } from "./data";
 
 export const meta: MetaFunction = () => [
   { title: `Calendar · ${SITE.name}` },

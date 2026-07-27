@@ -1,9 +1,9 @@
 import type { MetaFunction } from "react-router";
 import { Link, useLocation } from "react-router";
-import { getEvent } from "~/lib/events";
 import { longDate, time, tzAbbrev } from "~/lib/format";
 import { Prose } from "~/components/Prose";
 import { SITE } from "~/lib/site";
+import { getEvent } from "./data";
 
 export const meta: MetaFunction = ({ location }) => {
   const ev = getEvent(location.pathname);

@@ -1,9 +1,8 @@
 import type { MetaFunction } from "react-router";
 import { Link } from "react-router";
-import { postsIndex, upcomingEvents } from "~/lib/data";
-import { dateParts, isUpcoming, shortDate, time } from "~/lib/format";
-import { useNow } from "~/lib/useNow";
 import { SITE } from "~/lib/site";
+import { sections } from "../../content/generated/sections";
+import { sectionsFor } from "../../webpress/sections";
 
 export const meta: MetaFunction = () => {
   const title = `${SITE.name} — ${SITE.tagline}`;
@@ -34,9 +33,9 @@ const FEATURES = [
     body: "A hosted in-browser editor commits to a draft branch and opens a pull request — contributors never need to know git is underneath.",
   },
   {
-    icon: "📅",
-    title: "Events built in",
-    body: "Recurring series are one file with a repeats rule, expanded into instances at build time. No events plugin, no 365 pre-generated rows.",
+    icon: "🧩",
+    title: "Plugins, not forks",
+    body: "Pages, blog, events, and sitemap are all plugins on a public API. Add one and it wires up its own content, routes, and pages; remove one and it takes them with it.",
   },
   {
     icon: "🚚",
@@ -51,16 +50,6 @@ const FEATURES = [
 ];
 
 export default function Home() {
-  const now = useNow();
-  // Next few events relative to the client's current day (see useNow); before
-  // hydration (now === null) render the build snapshot.
-  const nextEvents = (
-    now
-      ? upcomingEvents.filter((e) => isUpcoming(e.start, now))
-      : upcomingEvents
-  ).slice(0, 4);
-  const latest = postsIndex.slice(0, 3);
-
   return (
     <main id="main">
       <section className="hero">
@@ -83,7 +72,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Feature grid */}
       <section className="section">
         <div className="container">
           <div className="grid grid--cards">
@@ -100,67 +88,11 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Upcoming events */}
-      <section className="section section--alt">
-        <div className="container">
-          <div className="section__head">
-            <h2>Upcoming events</h2>
-            <Link to="/calendar">Full calendar →</Link>
-          </div>
-          <div className="stack">
-            {nextEvents.map((e) => {
-              const { month, day } = dateParts(e.start);
-              return (
-                <Link className="event-row" key={e.id} to={e.path}>
-                  <div className="event-row__date">
-                    <div className="m">{month}</div>
-                    <div className="d">{day}</div>
-                    <div className="t">
-                      {e.allDay ? "all day" : time(e.start)}
-                    </div>
-                  </div>
-                  <div>
-                    <h3>{e.title}</h3>
-                    <p className="where">
-                      {e.isVirtual ? "🖥 Online" : `📍 ${e.venue || "TBA"}`}
-                    </p>
-                    {e.categories.slice(0, 2).map((c) => (
-                      <span className="tag" key={c}>
-                        {c}
-                      </span>
-                    ))}
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Latest posts */}
-      <section className="section">
-        <div className="container">
-          <div className="section__head">
-            <h2>From the blog</h2>
-            <Link to="/blog">All posts →</Link>
-          </div>
-          <div className="grid grid--cards">
-            {latest.map((p) => (
-              <Link
-                key={p.id}
-                to={p.path}
-                className="card"
-                style={{ textDecoration: "none" }}
-              >
-                <div className="meta">{shortDate(p.date)}</div>
-                <h3>{p.title}</h3>
-                <p>{p.excerpt.slice(0, 140)}…</p>
-                <span className="card__more">Read →</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* Whatever the enabled plugins contribute — remove a plugin and its
+          section disappears with it, no edit here required. */}
+      {sectionsFor(sections, "home").map(({ plugin, Component }) => (
+        <Component key={plugin} />
+      ))}
     </main>
   );
 }
