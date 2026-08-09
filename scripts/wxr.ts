@@ -1,0 +1,320 @@
+/**
+ * WordPress eXtended RSS (WXR) import — the universal migration path.
+ *
+ * A WXR file is what WP Admin -> Tools -> Export produces. Two properties
+ * make it the best source we have:
+ *
+ *   1. `<content:encoded>` is RAW `post_content`, straight from the database
+ *      and BEFORE `the_content` filters run. No wptexturize, so no curly
+ *      quotes baked into what becomes our source of truth.
+ *   2. It needs no credentials, no REST API, and no server access. It works
+ *      for sites behind a login, sites with the REST API disabled, and sites
+ *      that are already switched off.
+ *
+ * It also carries drafts, every post type, categories, tags, and postmeta —
+ * which is where The Events Calendar stores event data.
+ *
+ * ISOMORPHIC AND PURE: no node:fs, no network. Parsing and conversion return
+ * `{path, content}` objects and the CALLER decides what to do with them —
+ * the CLI writes files, the browser wizard commits them through the GitHub
+ * App. One implementation, both front ends.
+ */
+
+import { XMLParser } from "fast-xml-parser";
+import matter from "gray-matter";
+import { fixText } from "./check-chars";
+import { htmlToMarkdown, looksLikeHtml } from "./html-to-md";
+
+export interface WxrItem {
+  id: number;
+  type: string;
+  status: string;
+  title: string;
+  slug: string;
+  link: string;
+  date: string;
+  modified: string;
+  parent: number;
+  menuOrder: number;
+  /** Raw post_content (pre-filter). */
+  content: string;
+  excerpt: string;
+  categories: string[];
+  tags: string[];
+  /** postmeta, e.g. The Events Calendar's _EventStartDate. */
+  meta: Record<string, string>;
+}
+
+export interface ImportFile {
+  path: string;
+  content: string;
+}
+
+export interface ConvertOptions {
+  /** Include drafts, pending, and private items. Default: publish only. */
+  includeUnpublished?: boolean;
+  /**
+   * Strip smart quotes / invisible characters (see check-chars). WXR is
+   * already raw so this is usually unnecessary — but authors who paste from
+   * a word processor put curly quotes in post_content themselves.
+   */
+  normalize?: boolean;
+}
+
+const asArray = <T>(v: T | T[] | undefined): T[] =>
+  v === undefined ? [] : Array.isArray(v) ? v : [v];
+
+/** WXR values arrive as string | number | boolean, or {"#text": ...}. */
+function text(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") {
+    const inner = (value as Record<string, unknown>)["#text"];
+    return inner === undefined ? "" : String(inner);
+  }
+  return String(value);
+}
+
+/** Parse a WXR document into typed items. Accepts the file as a string. */
+export function parseWxr(xml: string): WxrItem[] {
+  const parser = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: "@",
+    // Keep values as written: post IDs and dates must not be coerced, and
+    // "0123" style slugs must not become numbers.
+    parseTagValue: false,
+    parseAttributeValue: false,
+    trimValues: true,
+    // WXR uses namespaced tags (wp:post_id, content:encoded); keep them.
+    removeNSPrefix: false,
+  });
+
+  const doc = parser.parse(xml) as Record<string, any>;
+  const channel = doc?.rss?.channel;
+  if (!channel) return [];
+
+  return asArray<Record<string, any>>(channel.item).map((item) => {
+    // Categories and tags share the <category> tag, split by @domain.
+    const terms = asArray<Record<string, any>>(item.category);
+    const named = (domain: string) =>
+      terms
+        .filter((t) => t["@domain"] === domain)
+        .map((t) => text(t))
+        .filter(Boolean);
+
+    const meta: Record<string, string> = {};
+    for (const m of asArray<Record<string, any>>(item["wp:postmeta"])) {
+      const key = text(m["wp:meta_key"]);
+      if (key) meta[key] = text(m["wp:meta_value"]);
+    }
+
+    return {
+      id: Number(text(item["wp:post_id"])) || 0,
+      type: text(item["wp:post_type"]),
+      status: text(item["wp:status"]),
+      title: text(item.title),
+      slug: text(item["wp:post_name"]),
+      link: text(item.link),
+      date: text(item["wp:post_date"]),
+      modified: text(item["wp:post_modified"]),
+      parent: Number(text(item["wp:post_parent"])) || 0,
+      menuOrder: Number(text(item["wp:menu_order"])) || 0,
+      content: text(item["content:encoded"]),
+      excerpt: text(item["excerpt:encoded"]),
+      categories: named("category"),
+      tags: named("post_tag"),
+      meta,
+    };
+  });
+}
+
+// ---- Conversion to content files --------------------------------------------
+
+const PUBLISHED = new Set(["publish"]);
+
+/** Live URL -> site-relative path, e.g. "/about/". */
+function pathOf(link: string, fallbackSlug: string): string {
+  try {
+    return new URL(link).pathname;
+  } catch {
+    return `/${fallbackSlug}/`;
+  }
+}
+
+/** "/about/" -> "about", "/" -> "index", "/a/b/" -> "a/b" */
+function pageFileKey(path: string): string {
+  const trimmed = path.replace(/^\/+|\/+$/g, "");
+  return trimmed === "" ? "index" : trimmed;
+}
+
+/** Drop empty values so frontmatter stays clean. */
+function clean(obj: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === null || v === undefined || v === "") continue;
+    if (Array.isArray(v) && v.length === 0) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+function toMarkdown(body: string, normalize: boolean): string {
+  const md = looksLikeHtml(body) ? htmlToMarkdown(body) : body.trim();
+  return normalize ? fixText(md) : md;
+}
+
+function serialize(
+  data: Record<string, unknown>,
+  body: string,
+  normalize: boolean,
+): string {
+  const frontmatter = normalize
+    ? (JSON.parse(fixText(JSON.stringify(clean(data)))) as Record<
+        string,
+        unknown
+      >)
+    : clean(data);
+  return matter.stringify(`\n${body}\n`, frontmatter);
+}
+
+/**
+ * The Events Calendar keeps event details in postmeta, and venues and
+ * organizers in separate post types (`tribe_venue`, `tribe_organizer`)
+ * referenced by ID.
+ */
+function venueOf(item: WxrItem, venues: Map<number, WxrItem>) {
+  const id = Number(item.meta._EventVenueID);
+  const venue = id ? venues.get(id) : undefined;
+  if (!venue) return undefined;
+  return clean({
+    name: venue.title,
+    address: venue.meta._VenueAddress,
+    city: venue.meta._VenueCity,
+    state: venue.meta._VenueStateProvince || venue.meta._VenueState,
+    zip: venue.meta._VenueZip,
+  });
+}
+
+function organizerOf(item: WxrItem, organizers: Map<number, WxrItem>) {
+  const id = Number(item.meta._EventOrganizerID);
+  return id ? organizers.get(id)?.title : undefined;
+}
+
+/**
+ * Convert parsed WXR items into the content tree. Returns files rather than
+ * writing them, so this runs unchanged in the browser.
+ */
+export function wxrToFiles(
+  items: WxrItem[],
+  options: ConvertOptions = {},
+): ImportFile[] {
+  const { includeUnpublished = false, normalize = false } = options;
+
+  const venues = new Map<number, WxrItem>();
+  const organizers = new Map<number, WxrItem>();
+  for (const item of items) {
+    if (item.type === "tribe_venue") venues.set(item.id, item);
+    if (item.type === "tribe_organizer") organizers.set(item.id, item);
+  }
+
+  const wanted = items.filter(
+    (item) => includeUnpublished || PUBLISHED.has(item.status),
+  );
+
+  const files: ImportFile[] = [];
+
+  for (const item of wanted) {
+    const body = toMarkdown(item.content, normalize);
+    const path = pathOf(item.link, item.slug);
+
+    if (item.type === "page") {
+      files.push({
+        path: `content/pages/${pageFileKey(path)}.md`,
+        content: serialize(
+          {
+            id: item.id,
+            slug: item.slug,
+            path,
+            title: item.title,
+            modified: item.modified,
+            parent: item.parent || undefined,
+            order: item.menuOrder || undefined,
+            status: item.status === "publish" ? undefined : item.status,
+          },
+          body,
+          normalize,
+        ),
+      });
+      continue;
+    }
+
+    if (item.type === "post") {
+      const year = item.date.slice(0, 4);
+      files.push({
+        path: `content/posts/${year}/${item.date.slice(0, 10)}-${item.slug}.md`,
+        content: serialize(
+          {
+            id: item.id,
+            slug: item.slug,
+            path,
+            title: item.title,
+            date: item.date,
+            modified: item.modified,
+            excerpt: item.excerpt,
+            categories: item.categories,
+            tags: item.tags,
+            status: item.status === "publish" ? undefined : item.status,
+          },
+          body,
+          normalize,
+        ),
+      });
+      continue;
+    }
+
+    if (item.type === "tribe_events") {
+      const start = item.meta._EventStartDate ?? item.date;
+      const year = start.slice(0, 4);
+      files.push({
+        path: `content/events/${year}/${item.slug}.md`,
+        content: serialize(
+          {
+            id: item.id,
+            slug: item.slug,
+            path,
+            title: item.title,
+            start,
+            end: item.meta._EventEndDate,
+            allDay: item.meta._EventAllDay === "yes" ? true : undefined,
+            timezone: item.meta._EventTimezone,
+            cost: item.meta._EventCost,
+            website: item.meta._EventURL,
+            isVirtual: item.meta._VirtualEvent === "yes" ? true : undefined,
+            virtualUrl: item.meta._VirtualURL,
+            venue: venueOf(item, venues),
+            organizer: organizerOf(item, organizers),
+            categories: item.categories,
+            status: item.status === "publish" ? undefined : item.status,
+          },
+          body,
+          normalize,
+        ),
+      });
+      continue;
+    }
+
+    // Attachments, venues, organizers, nav_menu_item, revisions: skipped.
+  }
+
+  return files;
+}
+
+/** Human-readable summary for the wizard's preview step. */
+export function summarize(items: WxrItem[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const item of items) {
+    const key =
+      item.status === "publish" ? item.type : `${item.type} (${item.status})`;
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}

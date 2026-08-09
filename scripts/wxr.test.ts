@@ -1,0 +1,267 @@
+/**
+ * WXR parser + converter tests, against a synthetic export that exercises the
+ * shapes real WordPress exports actually contain: CDATA bodies, namespaced
+ * tags, categories and tags sharing one element, postmeta, drafts, a
+ * Events Calendar event with a separate venue post, and single-item
+ * collections (which XML parsers hand back unwrapped, not as arrays).
+ */
+
+import { describe, expect, test } from "bun:test";
+import { parseWxr, summarize, wxrToFiles } from "./wxr";
+
+const ch = (code: number) => String.fromCodePoint(code);
+const RIGHT_SINGLE = ch(0x2019);
+
+const WXR = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"
+  xmlns:wp="http://wordpress.org/export/1.2/">
+<channel>
+  <title>Example Site</title>
+  <item>
+    <title>Hello World</title>
+    <link>https://example.com/2026/07/24/hello-world/</link>
+    <content:encoded><![CDATA[<p>It's a "test" post -- with punctuation.</p>]]></content:encoded>
+    <excerpt:encoded><![CDATA[A short excerpt.]]></excerpt:encoded>
+    <wp:post_id>12</wp:post_id>
+    <wp:post_date>2026-07-24 10:30:00</wp:post_date>
+    <wp:post_modified>2026-07-25 08:00:00</wp:post_modified>
+    <wp:post_name>hello-world</wp:post_name>
+    <wp:status>publish</wp:status>
+    <wp:post_parent>0</wp:post_parent>
+    <wp:menu_order>0</wp:menu_order>
+    <wp:post_type>post</wp:post_type>
+    <category domain="category" nicename="news"><![CDATA[News]]></category>
+    <category domain="post_tag" nicename="housing"><![CDATA[Housing]]></category>
+  </item>
+  <item>
+    <title>About Us</title>
+    <link>https://example.com/about/</link>
+    <content:encoded><![CDATA[<p>Who we are.</p>]]></content:encoded>
+    <excerpt:encoded></excerpt:encoded>
+    <wp:post_id>3</wp:post_id>
+    <wp:post_date>2025-01-02 09:00:00</wp:post_date>
+    <wp:post_modified>2025-02-02 09:00:00</wp:post_modified>
+    <wp:post_name>about</wp:post_name>
+    <wp:status>publish</wp:status>
+    <wp:post_parent>0</wp:post_parent>
+    <wp:menu_order>2</wp:menu_order>
+    <wp:post_type>page</wp:post_type>
+  </item>
+  <item>
+    <title>Secret Draft</title>
+    <link>https://example.com/?p=99</link>
+    <content:encoded><![CDATA[<p>Not ready.</p>]]></content:encoded>
+    <wp:post_id>99</wp:post_id>
+    <wp:post_date>2026-07-01 00:00:00</wp:post_date>
+    <wp:post_modified>2026-07-01 00:00:00</wp:post_modified>
+    <wp:post_name>secret-draft</wp:post_name>
+    <wp:status>draft</wp:status>
+    <wp:post_type>post</wp:post_type>
+  </item>
+  <item>
+    <title>The Hall</title>
+    <link>https://example.com/venue/the-hall/</link>
+    <content:encoded><![CDATA[]]></content:encoded>
+    <wp:post_id>50</wp:post_id>
+    <wp:post_date>2026-01-01 00:00:00</wp:post_date>
+    <wp:post_modified>2026-01-01 00:00:00</wp:post_modified>
+    <wp:post_name>the-hall</wp:post_name>
+    <wp:status>publish</wp:status>
+    <wp:post_type>tribe_venue</wp:post_type>
+    <wp:postmeta>
+      <wp:meta_key>_VenueAddress</wp:meta_key>
+      <wp:meta_value><![CDATA[123 Main St]]></wp:meta_value>
+    </wp:postmeta>
+    <wp:postmeta>
+      <wp:meta_key>_VenueCity</wp:meta_key>
+      <wp:meta_value><![CDATA[San Jose]]></wp:meta_value>
+    </wp:postmeta>
+    <wp:postmeta>
+      <wp:meta_key>_VenueStateProvince</wp:meta_key>
+      <wp:meta_value><![CDATA[CA]]></wp:meta_value>
+    </wp:postmeta>
+  </item>
+  <item>
+    <title>Monthly Meeting</title>
+    <link>https://example.com/event/monthly-meeting/</link>
+    <content:encoded><![CDATA[<p>Come along.</p>]]></content:encoded>
+    <wp:post_id>77</wp:post_id>
+    <wp:post_date>2026-08-01 00:00:00</wp:post_date>
+    <wp:post_modified>2026-08-01 00:00:00</wp:post_modified>
+    <wp:post_name>monthly-meeting</wp:post_name>
+    <wp:status>publish</wp:status>
+    <wp:post_type>tribe_events</wp:post_type>
+    <category domain="post_tag" nicename="meeting"><![CDATA[Meeting]]></category>
+    <wp:postmeta>
+      <wp:meta_key>_EventStartDate</wp:meta_key>
+      <wp:meta_value><![CDATA[2026-08-15 18:00:00]]></wp:meta_value>
+    </wp:postmeta>
+    <wp:postmeta>
+      <wp:meta_key>_EventEndDate</wp:meta_key>
+      <wp:meta_value><![CDATA[2026-08-15 20:00:00]]></wp:meta_value>
+    </wp:postmeta>
+    <wp:postmeta>
+      <wp:meta_key>_EventVenueID</wp:meta_key>
+      <wp:meta_value><![CDATA[50]]></wp:meta_value>
+    </wp:postmeta>
+    <wp:postmeta>
+      <wp:meta_key>_EventCost</wp:meta_key>
+      <wp:meta_value><![CDATA[Free]]></wp:meta_value>
+    </wp:postmeta>
+    <wp:postmeta>
+      <wp:meta_key>_EventOrganizerID</wp:meta_key>
+      <wp:meta_value><![CDATA[60]]></wp:meta_value>
+    </wp:postmeta>
+  </item>
+  <item>
+    <title>Membership Committee</title>
+    <link>https://example.com/organizer/membership/</link>
+    <content:encoded><![CDATA[]]></content:encoded>
+    <wp:post_id>60</wp:post_id>
+    <wp:post_date>2026-01-01 00:00:00</wp:post_date>
+    <wp:post_modified>2026-01-01 00:00:00</wp:post_modified>
+    <wp:post_name>membership</wp:post_name>
+    <wp:status>publish</wp:status>
+    <wp:post_type>tribe_organizer</wp:post_type>
+  </item>
+</channel>
+</rss>`;
+
+const items = parseWxr(WXR);
+const byId = (id: number) => items.find((i) => i.id === id)!;
+
+describe("parseWxr", () => {
+  test("reads every item", () => {
+    expect(items).toHaveLength(6);
+  });
+
+  test("extracts core fields", () => {
+    const post = byId(12);
+    expect(post.type).toBe("post");
+    expect(post.title).toBe("Hello World");
+    expect(post.slug).toBe("hello-world");
+    expect(post.date).toBe("2026-07-24 10:30:00");
+    expect(post.link).toBe("https://example.com/2026/07/24/hello-world/");
+    expect(post.excerpt).toBe("A short excerpt.");
+  });
+
+  test("keeps content RAW — this is the whole point of WXR", () => {
+    // Straight quotes and -- survive: wptexturize never ran.
+    expect(byId(12).content).toContain(
+      `It's a "test" post -- with punctuation.`,
+    );
+    expect(byId(12).content).not.toContain(RIGHT_SINGLE);
+  });
+
+  test("splits categories from tags by @domain", () => {
+    expect(byId(12).categories).toEqual(["News"]);
+    expect(byId(12).tags).toEqual(["Housing"]);
+  });
+
+  test("collects postmeta, including single-entry items", () => {
+    expect(byId(77).meta._EventStartDate).toBe("2026-08-15 18:00:00");
+    expect(byId(77).meta._EventVenueID).toBe("50");
+    expect(byId(50).meta._VenueCity).toBe("San Jose");
+  });
+
+  test("does not coerce numeric-looking strings", () => {
+    // A slug like "2026" or meta "50" must stay a string.
+    expect(byId(77).meta._EventVenueID).toBe("50");
+    expect(typeof byId(77).meta._EventVenueID).toBe("string");
+  });
+
+  test("returns nothing for junk input rather than throwing", () => {
+    expect(parseWxr("<html><body>not wxr</body></html>")).toEqual([]);
+  });
+});
+
+describe("wxrToFiles", () => {
+  const files = wxrToFiles(items);
+  const at = (path: string) => files.find((f) => f.path === path);
+
+  test("skips drafts by default, and non-content post types always", () => {
+    expect(files.some((f) => f.path.includes("secret-draft"))).toBe(false);
+    expect(files.some((f) => f.path.includes("the-hall"))).toBe(false);
+    expect(files).toHaveLength(3); // post, page, event
+  });
+
+  test("includes drafts when asked", () => {
+    const withDrafts = wxrToFiles(items, { includeUnpublished: true });
+    const draft = withDrafts.find((f) => f.path.includes("secret-draft"));
+    expect(draft).toBeDefined();
+    expect(draft!.content).toContain("status: draft");
+  });
+
+  test("routes posts to the dated path", () => {
+    const post = at("content/posts/2026/2026-07-24-hello-world.md");
+    expect(post).toBeDefined();
+    expect(post!.content).toContain("title: Hello World");
+    expect(post!.content).toContain("path: /2026/07/24/hello-world/");
+  });
+
+  test("mirrors the page URL", () => {
+    const page = at("content/pages/about.md");
+    expect(page).toBeDefined();
+    expect(page!.content).toContain("order: 2");
+  });
+
+  test("converts HTML bodies to Markdown", () => {
+    const page = at("content/pages/about.md")!;
+    expect(page.content).toContain("Who we are.");
+    expect(page.content).not.toContain("<p>");
+  });
+
+  test("maps Events Calendar meta and resolves the venue by ID", () => {
+    const event = at("content/events/2026/monthly-meeting.md");
+    expect(event).toBeDefined();
+    // YAML quotes datetimes (they contain a colon) — same shape the build
+    // and the events plugin already expect.
+    expect(event!.content).toContain("start: '2026-08-15 18:00:00'");
+    expect(event!.content).toContain("cost: Free");
+    expect(event!.content).toContain("name: The Hall");
+    expect(event!.content).toContain("city: San Jose");
+    expect(event!.content).toContain("state: CA");
+  });
+
+  test("resolves the organizer from its own post type", () => {
+    // _EventOrganizerID -> a tribe_organizer item elsewhere in the export.
+    const event = at("content/events/2026/monthly-meeting.md")!;
+    expect(event.content).toContain("organizer: Membership Committee");
+  });
+
+  test("buckets events by their START year, not the post date", () => {
+    // post_date is 2026-08-01 and start is 2026-08-15; same year here, but
+    // the path must be derived from _EventStartDate.
+    expect(at("content/events/2026/monthly-meeting.md")).toBeDefined();
+  });
+
+  test("leaves raw punctuation alone by default", () => {
+    const post = at("content/posts/2026/2026-07-24-hello-world.md")!;
+    expect(post.content).toContain(`It's a "test" post`);
+  });
+
+  test("normalize only strips smart quotes the author typed", () => {
+    const authored = parseWxr(
+      WXR.replace(`It's a "test"`, `It${RIGHT_SINGLE}s a "test"`),
+    );
+    const [file] = wxrToFiles(authored, { normalize: true }).filter((f) =>
+      f.path.includes("hello-world"),
+    );
+    expect(file!.content).toContain(`It's a "test"`);
+  });
+});
+
+describe("summarize", () => {
+  test("counts by type, separating unpublished", () => {
+    expect(summarize(items)).toEqual({
+      post: 1,
+      "post (draft)": 1,
+      page: 1,
+      tribe_venue: 1,
+      tribe_organizer: 1,
+      tribe_events: 1,
+    });
+  });
+});

@@ -45,6 +45,7 @@
     "@types/react-dom": "^19.2.3",
     "@types/turndown": "^5.0.6",
     "@vitejs/plugin-react": "^6.0.4",
+    "fast-xml-parser": "^5.10.1",
     "gray-matter": "^4.0.3",
     "lefthook": "^2.1.9",
     "oxfmt": "^0.57.0",
