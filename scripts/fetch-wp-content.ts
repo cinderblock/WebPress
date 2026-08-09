@@ -43,16 +43,20 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import matter from "gray-matter";
+import { fixText } from "./check-chars";
 import { htmlToMarkdown, looksLikeHtml } from "./html-to-md";
 
-const siteArg = process.argv[2] ?? process.env.WP_SITE;
+const args = process.argv.slice(2);
+const flags = new Set(args.filter((a) => a.startsWith("--")));
+const siteArg = args.find((a) => !a.startsWith("--")) ?? process.env.WP_SITE;
 if (!siteArg) {
   console.error(
     "fetch-wp-content: no WordPress site given.\n\n" +
       "Usage:\n" +
-      "  bun run migrate <https://your-wordpress-site.example>\n" +
+      "  bun run migrate <https://your-wordpress-site.example> [--normalize]\n" +
       "  WP_SITE=https://your-wordpress-site.example bun run migrate\n\n" +
-      "The site must expose the public WordPress REST API (/wp-json/wp/v2/).",
+      "The site must expose the public WordPress REST API (/wp-json/wp/v2/).\n" +
+      "  --normalize  undo WordPress's render-time typography (see header)",
   );
   process.exit(1);
 }
@@ -60,6 +64,24 @@ const SITE = siteArg.replace(/\/+$/, "");
 const CONTENT = join(import.meta.dirname, "..", "content");
 const RAW = join(CONTENT, ".raw");
 const UA = "webpress-migration/1.0 (WordPress content export)";
+
+/**
+ * `--normalize`: undo WordPress's render-time typography on the way in, so
+ * the migrated Markdown holds plain ASCII quotes and the typography plugin
+ * re-applies the pretty forms at build time. Without an Application Password
+ * this is the only way to avoid inheriting wptexturize's output as source.
+ *
+ * Not perfectly lossless, and the losses are measured rather than guessed
+ * (see scripts/normalize-import.test.ts): word-leading apostrophes like
+ * 'til and rock 'n' roll come back as OPENING quotes, and feet/inches
+ * (5'10") render as quotes rather than true primes. Decades ('90s) are fine —
+ * smartypants special-cases them. All rare in site copy; if a site leans on
+ * them, migrate authenticated and keep the raw source instead.
+ */
+const NORMALIZE = flags.has("--normalize") || process.env.WP_NORMALIZE === "1";
+
+/** Applied to every body, title, and excerpt when --normalize is on. */
+const normalize = (s: string) => (NORMALIZE ? fixText(s) : s);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -140,6 +162,18 @@ function clean<T extends Record<string, unknown>>(obj: T): Partial<T> {
 
 /** Write a Markdown file (frontmatter + body), creating parent dirs. WP hands
  * us rendered HTML; store real Markdown (see html-to-md.ts). */
+/** Deep-normalize every string in a frontmatter object (venue names, etc). */
+function normalizeDeep(value: unknown): unknown {
+  if (typeof value === "string") return normalize(value);
+  if (Array.isArray(value)) return value.map(normalizeDeep);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, normalizeDeep(v)]),
+    );
+  }
+  return value;
+}
+
 async function writeMd(
   relPath: string,
   data: Record<string, unknown>,
@@ -148,7 +182,10 @@ async function writeMd(
   const md = looksLikeHtml(body) ? htmlToMarkdown(body) : body.trim();
   const full = join(CONTENT, relPath);
   await mkdir(dirname(full), { recursive: true });
-  await writeFile(full, matter.stringify(`\n${md}\n`, clean(data)));
+  // Single choke point for --normalize: covers pages, posts, events, and
+  // nested frontmatter like venue names.
+  const frontmatter = normalizeDeep(clean(data)) as Record<string, unknown>;
+  await writeFile(full, matter.stringify(`\n${normalize(md)}\n`, frontmatter));
 }
 
 async function writeRaw(name: string, value: unknown) {
@@ -372,6 +409,17 @@ async function writeEvent(e: TribeEvent) {
 // ---- main -------------------------------------------------------------------
 
 console.log(`Migrating content from ${SITE}`);
+console.log(
+  AUTHENTICATED
+    ? "  source: content.raw (authenticated, context=edit) — the author's own text"
+    : "  source: content.rendered (unauthenticated) — WordPress render output;\n" +
+        "          set WP_USER/WP_APP_PASSWORD to migrate the unfiltered source",
+);
+if (NORMALIZE) {
+  console.log(
+    "  --normalize: undoing render-time typography (curly quotes -> ASCII)",
+  );
+}
 
 // Clear the source dirs so a re-sync doesn't leave stale (deleted) items.
 for (const dir of ["pages", "posts", "events"]) {
