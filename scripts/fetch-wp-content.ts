@@ -21,6 +21,22 @@
  *   bun run migrate https://example.com
  *   WP_SITE=https://example.com bun run migrate
  *
+ * AUTHENTICATED MODE (recommended). Unauthenticated, the REST API only exposes
+ * `content.rendered` — the output of the_content filters, which means
+ * `wptexturize` has already replaced straight quotes with curly ones, `--`
+ * with dashes, and `...` with an ellipsis. Migrating that bakes WordPress's
+ * RENDER-time typography into what becomes your SOURCE of truth.
+ *
+ * Supply an Application Password (WP 5.6+: Users -> Profile -> Application
+ * Passwords) and this fetches `context=edit`, which adds `content.raw` — the
+ * unfiltered post_content, i.e. what the author actually typed:
+ *
+ *   WP_USER=jane WP_APP_PASSWORD='xxxx xxxx xxxx xxxx xxxx xxxx' \
+ *     bun run migrate https://example.com
+ *
+ * Use `bun run scripts/compare-wp-raw.ts` first to measure whether raw and
+ * rendered actually differ on a given site before committing to a migration.
+ *
  * Raw API responses are cached under content/.raw/ (gitignored) for debugging.
  */
 
@@ -47,9 +63,36 @@ const UA = "webpress-migration/1.0 (WordPress content export)";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Application Password auth. Both vars must be set; the password is the
+ * space-separated string WordPress shows once at creation (spaces optional).
+ * Credentials come from the environment only — never a file in the repo.
+ */
+const WP_USER = process.env.WP_USER;
+const WP_APP_PASSWORD = process.env.WP_APP_PASSWORD;
+export const AUTHENTICATED = Boolean(WP_USER && WP_APP_PASSWORD);
+
+const authHeaders: Record<string, string> = AUTHENTICATED
+  ? {
+      authorization:
+        "Basic " +
+        Buffer.from(
+          `${WP_USER}:${WP_APP_PASSWORD!.replace(/\s+/g, "")}`,
+        ).toString("base64"),
+    }
+  : {};
+
 async function getJson<T>(url: string): Promise<{ data: T; res: Response }> {
-  const res = await fetch(url, { headers: { "user-agent": UA } });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
+  const res = await fetch(url, {
+    headers: { "user-agent": UA, ...authHeaders },
+  });
+  if (!res.ok) {
+    const hint =
+      res.status === 401 || res.status === 403
+        ? " (check WP_USER / WP_APP_PASSWORD, and that the account can edit)"
+        : "";
+    throw new Error(`${res.status} ${res.statusText} for ${url}${hint}`);
+  }
   const data = (await res.json()) as T;
   await sleep(150);
   return { data, res };
@@ -121,9 +164,11 @@ interface WpItem {
   modified: string;
   slug: string;
   link: string;
-  title: { rendered: string };
-  content: { rendered: string };
-  excerpt: { rendered: string };
+  // `raw` is present only with context=edit (authenticated). It is the
+  // unfiltered post_content/title/excerpt straight out of the database.
+  title: { rendered: string; raw?: string };
+  content: { rendered: string; raw?: string };
+  excerpt: { rendered: string; raw?: string };
   parent?: number;
   menu_order?: number;
   featured_media: number;
@@ -138,7 +183,8 @@ async function fetchWpType(type: "pages" | "posts") {
   let page = 1;
   let totalPages = 1;
   do {
-    const url = `${SITE}/wp-json/wp/v2/${type}?per_page=100&page=${page}&_embed=wp:featuredmedia,wp:term`;
+    const context = AUTHENTICATED ? "&context=edit" : "";
+    const url = `${SITE}/wp-json/wp/v2/${type}?per_page=100&page=${page}&_embed=wp:featuredmedia,wp:term${context}`;
     const { data, res } = await getJson<WpItem[]>(url);
     totalPages = Number(res.headers.get("x-wp-totalpages") ?? "1");
     all.push(...data);
@@ -147,6 +193,30 @@ async function fetchWpType(type: "pages" | "posts") {
   } while (page <= totalPages);
   await writeRaw(`${type}.json`, all);
   return all;
+}
+
+/**
+ * Prefer the author's unfiltered source over WordPress's rendered output, so
+ * render-time transforms (wptexturize et al) don't get baked into our source.
+ * `raw` is only present when authenticated.
+ */
+function bodyOf(item: WpItem): string {
+  return item.content.raw ?? item.content.rendered;
+}
+
+/** Titles come back entity-encoded when rendered; `raw` is already plain. */
+function titleOf(item: WpItem): string {
+  return item.title.raw ?? decodeEntities(item.title.rendered);
+}
+
+/**
+ * A manual excerpt lives in `raw`; when the author never wrote one it is
+ * empty and WordPress auto-generates `rendered` from the body.
+ */
+function excerptOf(item: WpItem): string {
+  const raw = item.excerpt.raw?.trim();
+  if (raw) return stripHtml(raw);
+  return stripHtml(decodeEntities(item.excerpt.rendered));
 }
 
 /** "/about/" -> "about", "/" -> "index", "/a/b/" -> "a/b" */
@@ -163,13 +233,13 @@ async function writePage(p: WpItem) {
       id: p.id,
       slug: p.slug,
       path,
-      title: decodeEntities(p.title.rendered),
+      title: titleOf(p),
       modified: p.modified,
       parent: p.parent || undefined,
       order: p.menu_order || undefined,
       featuredImage: p._embedded?.["wp:featuredmedia"]?.[0]?.source_url,
     },
-    p.content.rendered,
+    bodyOf(p),
   );
 }
 
@@ -183,17 +253,17 @@ async function writePost(p: WpItem) {
       id: p.id,
       slug: p.slug,
       path,
-      title: decodeEntities(p.title.rendered),
+      title: titleOf(p),
       date: p.date,
       modified: p.modified,
-      excerpt: stripHtml(decodeEntities(p.excerpt.rendered)),
+      excerpt: excerptOf(p),
       categories: terms
         .filter((t) => t.taxonomy === "category")
         .map((t) => t.name),
       tags: terms.filter((t) => t.taxonomy === "post_tag").map((t) => t.name),
       featuredImage: p._embedded?.["wp:featuredmedia"]?.[0]?.source_url,
     },
-    p.content.rendered,
+    bodyOf(p),
   );
 }
 
