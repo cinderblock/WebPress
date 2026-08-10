@@ -19,6 +19,7 @@
     "test:unit": "bun test scripts plugins webpress",
     "check:paths": "bun run scripts/check-paths.ts",
     "check:chars": "bun run scripts/check-chars.ts",
+    "verify:archive": "bun run scripts/verify-archive.ts",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
     "typecheck": "bun run build:content && react-router typegen && tsc",

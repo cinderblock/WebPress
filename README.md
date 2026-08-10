@@ -77,6 +77,10 @@ later is a re-run with `--force`, not an archaeology project.
 > Once the source WordPress is switched off, the full-resolution originals
 > cannot be re-fetched. Copy them somewhere durable **before** retiring it.
 
+Verify it actually completed with `bun run verify:archive`, which compares
+the manifest against what is on disk. It checks SIZE, not just existence —
+an interrupted transfer leaves a file that exists but archives nothing.
+
 The archive is a plain directory tree, so push it wherever your organisation
 already keeps files — drag it into a shared drive, or use
 [rclone](https://rclone.org/), which handles Google Drive (including Shared
