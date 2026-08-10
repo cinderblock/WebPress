@@ -131,12 +131,54 @@ export function parseWxr(xml: string): WxrItem[] {
 
 const PUBLISHED = new Set(["publish"]);
 
-/** Live URL -> site-relative path, e.g. "/about/". */
-function pathOf(link: string, fallbackSlug: string): string {
+/**
+ * Statuses that must NEVER be imported, even with `includeUnpublished`.
+ * Deleted content staying deleted is not negotiable: a real export turned out
+ * to contain 32 trashed events and 7 the-Events-Calendar "ignored" ones, all
+ * of which would otherwise have come back from the dead.
+ */
+const NEVER = new Set([
+  "trash",
+  "auto-draft",
+  "tribe-ignored",
+  "spam",
+  "request-failed",
+]);
+
+/** Title -> URL-safe slug, for items WordPress never assigned a post_name. */
+function slugify(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/['"]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+/**
+ * A stable, non-empty slug. Drafts often have an empty `post_name` — without
+ * this, every one of them produced a file literally called ".md" and silently
+ * overwrote the previous one.
+ */
+function slugOf(item: WxrItem): string {
+  return item.slug || slugify(item.title) || `id-${item.id}`;
+}
+
+/**
+ * Live URL -> site-relative path, e.g. "/about/".
+ *
+ * Unpublished items have no permalink yet: WordPress emits `?p=123` or the
+ * bare site root for them, so taking the pathname would collapse all of them
+ * onto "/" (measured: six pages colliding on content/pages/index.md). Fall
+ * back to the slug whenever the link isn't a real permalink.
+ */
+function pathOf(link: string, slug: string): string {
   try {
-    return new URL(link).pathname;
+    const url = new URL(link);
+    if (url.search || url.pathname === "/") return `/${slug}/`;
+    return url.pathname;
   } catch {
-    return `/${fallbackSlug}/`;
+    return `/${slug}/`;
   }
 }
 
@@ -200,6 +242,28 @@ function organizerOf(item: WxrItem, organizers: Map<number, WxrItem>) {
 }
 
 /**
+ * Guarantee every file gets its own path. Two real events shared the slug
+ * "intro-101", so without this one silently overwrote the other — the worst
+ * possible failure for an importer, because the output still looks fine.
+ */
+function deduplicate(files: ImportFile[]): ImportFile[] {
+  const used = new Set<string>();
+  return files.map((file) => {
+    if (!used.has(file.path)) {
+      used.add(file.path);
+      return file;
+    }
+    // Append a counter before the extension until the path is free.
+    const base = file.path.replace(/\.md$/, "");
+    let n = 2;
+    while (used.has(`${base}-${n}.md`)) n++;
+    const path = `${base}-${n}.md`;
+    used.add(path);
+    return { ...file, path };
+  });
+}
+
+/**
  * Convert parsed WXR items into the content tree. Returns files rather than
  * writing them, so this runs unchanged in the browser.
  */
@@ -217,14 +281,17 @@ export function wxrToFiles(
   }
 
   const wanted = items.filter(
-    (item) => includeUnpublished || PUBLISHED.has(item.status),
+    (item) =>
+      !NEVER.has(item.status) &&
+      (includeUnpublished || PUBLISHED.has(item.status)),
   );
 
   const files: ImportFile[] = [];
 
   for (const item of wanted) {
     const body = toMarkdown(item.content, normalize);
-    const path = pathOf(item.link, item.slug);
+    const slug = slugOf(item);
+    const path = pathOf(item.link, slug);
 
     if (item.type === "page") {
       files.push({
@@ -232,7 +299,7 @@ export function wxrToFiles(
         content: serialize(
           {
             id: item.id,
-            slug: item.slug,
+            slug,
             path,
             title: item.title,
             modified: item.modified,
@@ -250,11 +317,11 @@ export function wxrToFiles(
     if (item.type === "post") {
       const year = item.date.slice(0, 4);
       files.push({
-        path: `content/posts/${year}/${item.date.slice(0, 10)}-${item.slug}.md`,
+        path: `content/posts/${year}/${item.date.slice(0, 10)}-${slug}.md`,
         content: serialize(
           {
             id: item.id,
-            slug: item.slug,
+            slug,
             path,
             title: item.title,
             date: item.date,
@@ -275,11 +342,11 @@ export function wxrToFiles(
       const start = item.meta._EventStartDate ?? item.date;
       const year = start.slice(0, 4);
       files.push({
-        path: `content/events/${year}/${item.slug}.md`,
+        path: `content/events/${year}/${slug}-${start.slice(0, 10)}.md`,
         content: serialize(
           {
             id: item.id,
-            slug: item.slug,
+            slug,
             path,
             title: item.title,
             start,
@@ -305,7 +372,7 @@ export function wxrToFiles(
     // Attachments, venues, organizers, nav_menu_item, revisions: skipped.
   }
 
-  return files;
+  return deduplicate(files);
 }
 
 /** Human-readable summary for the wizard's preview step. */

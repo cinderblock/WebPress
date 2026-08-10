@@ -8,6 +8,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { parseWxr, summarize, wxrToFiles } from "./wxr";
+import { parseArgs } from "./import-wxr";
 
 const ch = (code: number) => String.fromCodePoint(code);
 const RIGHT_SINGLE = ch(0x2019);
@@ -214,7 +215,7 @@ describe("wxrToFiles", () => {
   });
 
   test("maps Events Calendar meta and resolves the venue by ID", () => {
-    const event = at("content/events/2026/monthly-meeting.md");
+    const event = at("content/events/2026/monthly-meeting-2026-08-15.md");
     expect(event).toBeDefined();
     // YAML quotes datetimes (they contain a colon) — same shape the build
     // and the events plugin already expect.
@@ -227,14 +228,16 @@ describe("wxrToFiles", () => {
 
   test("resolves the organizer from its own post type", () => {
     // _EventOrganizerID -> a tribe_organizer item elsewhere in the export.
-    const event = at("content/events/2026/monthly-meeting.md")!;
+    const event = at("content/events/2026/monthly-meeting-2026-08-15.md")!;
     expect(event.content).toContain("organizer: Membership Committee");
   });
 
   test("buckets events by their START year, not the post date", () => {
     // post_date is 2026-08-01 and start is 2026-08-15; same year here, but
     // the path must be derived from _EventStartDate.
-    expect(at("content/events/2026/monthly-meeting.md")).toBeDefined();
+    expect(
+      at("content/events/2026/monthly-meeting-2026-08-15.md"),
+    ).toBeDefined();
   });
 
   test("leaves raw punctuation alone by default", () => {
@@ -263,5 +266,79 @@ describe("summarize", () => {
       tribe_organizer: 1,
       tribe_events: 1,
     });
+  });
+});
+
+describe("parseArgs", () => {
+  test("finds the file when --out is absent (regression: off-by-one)", () => {
+    const { file, outDir } = parseArgs(["export.xml", "--dry-run"]);
+    expect(file).toBe("export.xml");
+    expect(outDir).toBeUndefined();
+  });
+
+  test("finds the file when --out comes first", () => {
+    const { file, outDir } = parseArgs(["--out", "build/x", "export.xml"]);
+    expect(file).toBe("export.xml");
+    expect(outDir).toBe("build/x");
+  });
+
+  test("finds the file when --out comes last", () => {
+    const { file, outDir } = parseArgs(["export.xml", "--out", "build/x"]);
+    expect(file).toBe("export.xml");
+    expect(outDir).toBe("build/x");
+  });
+
+  test("never mistakes the --out value for the input file", () => {
+    expect(parseArgs(["--out", "build/x"]).file).toBeUndefined();
+  });
+
+  test("collects flags", () => {
+    const { flags } = parseArgs(["e.xml", "--drafts", "--normalize"]);
+    expect(flags.has("--drafts")).toBe(true);
+    expect(flags.has("--normalize")).toBe(true);
+  });
+});
+
+describe("deleted content stays deleted", () => {
+  const TRASHED = WXR.replace(
+    "<wp:status>draft</wp:status>",
+    "<wp:status>trash</wp:status>",
+  );
+
+  test("never imports trashed items, even with includeUnpublished", () => {
+    const trashed = parseWxr(TRASHED);
+    const files = wxrToFiles(trashed, { includeUnpublished: true });
+    expect(files.some((f) => f.path.includes("secret-draft"))).toBe(false);
+  });
+});
+
+describe("path derivation never loses items", () => {
+  const noSlug = WXR.replace(
+    "<wp:post_name>secret-draft</wp:post_name>",
+    "<wp:post_name></wp:post_name>",
+  );
+
+  test("derives a slug from the title when post_name is empty", () => {
+    // Real drafts have no post_name; these all became ".md" and clobbered
+    // each other.
+    const files = wxrToFiles(parseWxr(noSlug), { includeUnpublished: true });
+    expect(files.some((f) => f.path.endsWith("/.md"))).toBe(false);
+    expect(files.some((f) => f.path.includes("secret-draft"))).toBe(true);
+  });
+
+  test("does not collapse permalink-less items onto index.md", () => {
+    // WP emits ?p=123 or the site root for unpublished items.
+    const queryLink = WXR.replace(
+      "<link>https://example.com/about/</link>",
+      "<link>https://example.com/?page_id=3</link>",
+    );
+    const files = wxrToFiles(parseWxr(queryLink));
+    expect(files.some((f) => f.path === "content/pages/index.md")).toBe(false);
+    expect(files.some((f) => f.path === "content/pages/about.md")).toBe(true);
+  });
+
+  test("produces unique paths for the whole fixture", () => {
+    const files = wxrToFiles(parseWxr(WXR), { includeUnpublished: true });
+    expect(new Set(files.map((f) => f.path)).size).toBe(files.length);
   });
 });
