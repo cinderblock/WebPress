@@ -1,0 +1,9 @@
+{
+  "maxDimension": 2000,
+  "quality": 85,
+  "maxMib": 25,
+  "archive": {
+    "keepOriginals": true,
+    "dir": "media-originals"
+  }
+}

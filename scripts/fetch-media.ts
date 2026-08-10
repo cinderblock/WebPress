@@ -15,6 +15,7 @@
 
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { MEDIA } from "../webpress/media";
 import {
   collectAssets,
   collectReferencedAssets,
@@ -24,8 +25,12 @@ import {
   type Asset,
 } from "./wxr";
 
-/** Workers Static Assets rejects anything larger. Verified in CF docs. */
-const MAX_ASSET_BYTES = 25 * 1024 * 1024;
+/**
+ * Defaults come from the site media policy (content/config/media.json) so the
+ * migration and the editor resize to the same size. CLI flags still override
+ * for one-off runs.
+ */
+const MAX_ASSET_BYTES = MEDIA.maxMib * 1024 * 1024;
 
 /** Polite: a migration should not hammer someone's server. */
 const CONCURRENCY = 6;
@@ -323,12 +328,16 @@ if (import.meta.main) {
   const maxBytes = maxMib ? maxMib * 1048576 : MAX_ASSET_BYTES;
   // Keeping originals is the DEFAULT: the source disappears when WordPress
   // is retired, and that is exactly when someone wants them back.
-  const archiveDir = flags.has("--no-archive")
-    ? undefined
-    : join(root, archive ?? "media-originals");
+  const archiveDir =
+    flags.has("--no-archive") || !MEDIA.archive.keepOriginals
+      ? undefined
+      : join(root, archive ?? MEDIA.archive.dir);
   const optimize = flags.has("--no-optimize")
     ? undefined
-    : { maxDimension: maxDimension ?? 2000, quality: quality ?? 85 };
+    : {
+        maxDimension: maxDimension ?? MEDIA.maxDimension,
+        quality: quality ?? MEDIA.quality,
+      };
   const tally = { ok: 0, skipped: 0, failed: 0, "too-big": 0 };
   const records: MediaRecord[] = [];
   const queue = [...assets];
