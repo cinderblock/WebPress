@@ -226,6 +226,50 @@ export interface Asset {
   path: string;
 }
 
+/** The site's own origin, for turning /media/ paths back into source URLs. */
+export function parseSiteUrl(xml: string): string {
+  const base = xml.match(
+    /<wp:base_site_url>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/wp:base_site_url>/,
+  );
+  return (base?.[1] ?? "").replace(/\/$/, "");
+}
+
+/**
+ * The media the CONTENT ACTUALLY USES, which is not the same thing as the
+ * media library — in a real export those differed in both directions:
+ *
+ *   - 231 of 251 library files were referenced by nothing at all (years of
+ *     accumulated uploads), so fetching the library wastes ~130 MB.
+ *   - 37 referenced files were NOT in the library, because WordPress serves
+ *     resized variants (`photo-1024x768.jpg`) while `wp:attachment_url` only
+ *     ever lists the original. Fetching only the library would have left
+ *     those images broken on the new site.
+ *
+ * So this scans the converted output for `/media/...` and maps each back to
+ * its source URL. That is the set worth downloading.
+ */
+export function collectReferencedAssets(
+  files: ImportFile[],
+  siteUrl: string,
+): Asset[] {
+  const seen = new Set<string>();
+  const assets: Asset[] = [];
+  const base = siteUrl.replace(/\/$/, "");
+
+  for (const file of files) {
+    for (const ref of file.content.match(/\/media\/[^\s"')\]]+/g) ?? []) {
+      const path = ref.replace(/[.,)]+$/, "");
+      if (seen.has(path)) continue;
+      seen.add(path);
+      assets.push({
+        url: `${base}/wp-content/uploads/${path.slice("/media/".length)}`,
+        path: `public${path}`,
+      });
+    }
+  }
+  return assets;
+}
+
 /**
  * Every attachment in the export, with its destination. Returned separately
  * from the content files because fetching them needs the network — the

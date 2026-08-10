@@ -9,6 +9,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   collectAssets,
+  collectReferencedAssets,
+  parseSiteUrl,
   mediaPathFor,
   parseWxr,
   rewriteMedia,
@@ -410,5 +412,48 @@ describe("media", () => {
         path: "public/media/2026/01/photo.jpg",
       },
     ]);
+  });
+});
+
+describe("referenced media (not the whole library)", () => {
+  test("reads the site URL from the export", () => {
+    const withBase = WXR.replace(
+      "<title>Example Site</title>",
+      "<title>Example Site</title><wp:base_site_url>https://example.com/</wp:base_site_url>",
+    );
+    expect(parseSiteUrl(withBase)).toBe("https://example.com");
+    expect(parseSiteUrl(WXR)).toBe("");
+  });
+
+  test("maps a /media/ reference back to its source URL", () => {
+    const files = [
+      { path: "content/pages/a.md", content: "![x](/media/2024/03/a.jpg)" },
+    ];
+    expect(collectReferencedAssets(files, "https://example.com")).toEqual([
+      {
+        url: "https://example.com/wp-content/uploads/2024/03/a.jpg",
+        path: "public/media/2024/03/a.jpg",
+      },
+    ]);
+  });
+
+  test("picks up resized variants the attachment list never contains", () => {
+    // The real gap: content points at photo-1024x768.jpg while
+    // wp:attachment_url only ever lists photo.jpg.
+    const files = [
+      {
+        path: "p.md",
+        content: '<img src="/media/2020/06/header-1024x337.png">',
+      },
+    ];
+    const [asset] = collectReferencedAssets(files, "https://example.com");
+    expect(asset!.url).toContain("header-1024x337.png");
+  });
+
+  test("counts each asset once and strips trailing punctuation", () => {
+    const files = [
+      { path: "a.md", content: "See /media/x.png, and /media/x.png." },
+    ];
+    expect(collectReferencedAssets(files, "https://e.com")).toHaveLength(1);
   });
 });

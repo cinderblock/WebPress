@@ -15,7 +15,17 @@
 
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { collectAssets, parseWxr, type Asset } from "./wxr";
+import {
+  collectAssets,
+  collectReferencedAssets,
+  parseSiteUrl,
+  parseWxr,
+  wxrToFiles,
+  type Asset,
+} from "./wxr";
+
+/** Workers Static Assets rejects anything larger. Verified in CF docs. */
+const MAX_ASSET_BYTES = 25 * 1024 * 1024;
 
 /** Polite: a migration should not hammer someone's server. */
 const CONCURRENCY = 6;
@@ -65,8 +75,16 @@ async function download(
     return "failed";
   }
 
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength > MAX_ASSET_BYTES) {
+    console.error(
+      `  ${(bytes.byteLength / 1048576).toFixed(1)} MiB exceeds the 25 MiB ` +
+        `Workers asset limit and will fail to deploy: ${asset.path}`,
+    );
+  }
+
   await mkdir(dirname(dest), { recursive: true });
-  await writeFile(dest, new Uint8Array(await response.arrayBuffer()));
+  await writeFile(dest, bytes);
   return "ok";
 }
 
@@ -78,6 +96,8 @@ if (import.meta.main) {
       "fetch-media: no export file given.\n\n" +
         "  bun run scripts/fetch-media.ts <export.xml> [options]\n\n" +
         "Options:\n" +
+        "  --all        fetch the whole media library, not just what is used\n" +
+        "  --drafts     also count media referenced by unpublished content\n" +
         "  --out <dir>  write under <dir> instead of the repo root\n" +
         "  --limit N    only fetch the first N assets (for a smoke test)\n" +
         "  --dry-run    list what would be fetched\n",
@@ -85,12 +105,25 @@ if (import.meta.main) {
     process.exit(1);
   }
 
-  const items = parseWxr(await Bun.file(file).text());
-  const all = collectAssets(items);
+  const xml = await Bun.file(file).text();
+  const items = parseWxr(xml);
+
+  // Default to what the content actually references. A WordPress media
+  // library accumulates years of unused uploads, and — more importantly —
+  // content points at RESIZED variants that `wp:attachment_url` never lists,
+  // so the library is simultaneously too much and not enough.
+  const all = flags.has("--all")
+    ? collectAssets(items)
+    : collectReferencedAssets(
+        wxrToFiles(items, { includeUnpublished: flags.has("--drafts") }),
+        parseSiteUrl(xml),
+      );
+
   const assets = limit ? all.slice(0, limit) : all;
 
   console.log(
-    `${all.length} assets in export${limit ? `, fetching ${assets.length}` : ""}`,
+    `${all.length} ${flags.has("--all") ? "library" : "referenced"} assets` +
+      `${limit ? `, fetching ${assets.length}` : ""}`,
   );
 
   if (flags.has("--dry-run")) {
