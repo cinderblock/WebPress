@@ -41,6 +41,7 @@ export function parseMediaArgs(argv: string[]) {
   const maxRaw = valueOf("--max-mib");
   const dimRaw = valueOf("--max-dimension");
   const qualityRaw = valueOf("--quality");
+  const archiveRaw = valueOf("--archive");
   const consumed = new Set(
     [
       argv.indexOf("--out") + 1,
@@ -48,6 +49,7 @@ export function parseMediaArgs(argv: string[]) {
       argv.indexOf("--max-mib") + 1,
       argv.indexOf("--max-dimension") + 1,
       argv.indexOf("--quality") + 1,
+      argv.indexOf("--archive") + 1,
     ].filter((i) => i > 0),
   );
   return {
@@ -57,6 +59,7 @@ export function parseMediaArgs(argv: string[]) {
     maxMib: maxRaw ? Number(maxRaw) : undefined,
     maxDimension: dimRaw ? Number(dimRaw) : undefined,
     quality: qualityRaw ? Number(qualityRaw) : undefined,
+    archive: archiveRaw,
     file: argv.find((a, i) => !a.startsWith("--") && !consumed.has(i)),
   };
 }
@@ -165,6 +168,28 @@ async function dimensionsOf(bytes: Uint8Array, extension: string) {
   }
 }
 
+/**
+ * Keep the untouched original somewhere outside the repo.
+ *
+ * Downscaling is irreversible once the source WordPress is switched off, and
+ * that is precisely when someone will want the full-resolution copy back.
+ * The archive is a plain directory tree so any sync tool can push it to
+ * whatever the organisation already uses (see README: rclone handles Google
+ * Drive, Dropbox, S3, R2, Box).
+ */
+async function archiveOriginal(
+  asset: Asset,
+  bytes: Uint8Array,
+  archiveDir: string,
+): Promise<void> {
+  // public/media/2025/07/x.jpg -> <archive>/2025/07/x.jpg
+  const relative = asset.path.replace(/^public\/media\//, "");
+  const dest = join(archiveDir, relative);
+  if (await exists(dest)) return;
+  await mkdir(dirname(dest), { recursive: true });
+  await writeFile(dest, bytes);
+}
+
 async function download(
   asset: Asset,
   root: string,
@@ -172,6 +197,7 @@ async function download(
   optimize: OptimizeOptions | undefined,
   force: boolean,
   records: MediaRecord[],
+  archiveDir: string | undefined,
 ): Promise<Outcome> {
   const dest = join(root, asset.path);
   if (!force && (await exists(dest))) return "skipped";
@@ -186,6 +212,10 @@ async function download(
 
   const original = new Uint8Array(await response.arrayBuffer());
   const extension = asset.path.split(".").pop() ?? "";
+
+  // Archive BEFORE optimizing: this is the only copy of the original that
+  // will exist once the source site goes away.
+  if (archiveDir) await archiveOriginal(asset, original, archiveDir);
 
   let bytes: Uint8Array<ArrayBufferLike> = original;
   if (optimize) {
@@ -236,7 +266,7 @@ async function download(
 }
 
 if (import.meta.main) {
-  const { file, outDir, limit, maxMib, maxDimension, quality, flags } =
+  const { file, outDir, limit, maxMib, maxDimension, quality, archive, flags } =
     parseMediaArgs(process.argv.slice(2));
 
   if (!file) {
@@ -291,6 +321,11 @@ if (import.meta.main) {
 
   const root = outDir ?? join(import.meta.dirname, "..");
   const maxBytes = maxMib ? maxMib * 1048576 : MAX_ASSET_BYTES;
+  // Keeping originals is the DEFAULT: the source disappears when WordPress
+  // is retired, and that is exactly when someone wants them back.
+  const archiveDir = flags.has("--no-archive")
+    ? undefined
+    : join(root, archive ?? "media-originals");
   const optimize = flags.has("--no-optimize")
     ? undefined
     : { maxDimension: maxDimension ?? 2000, quality: quality ?? 85 };
@@ -310,6 +345,7 @@ if (import.meta.main) {
               optimize,
               flags.has("--force"),
               records,
+              archiveDir,
             )
           ]++;
         } catch (error) {
@@ -329,6 +365,7 @@ if (import.meta.main) {
         "one-off: raise maxDimension and re-run with --force to pull " +
         "higher-resolution copies. That only works while the source site is " +
         "still online, so archive the originals before retiring it.",
+      archive: archiveDir ? (archive ?? "media-originals") : null,
       settings: {
         maxMib: maxBytes / 1048576,
         ...(optimize ?? { optimize: false }),

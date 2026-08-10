@@ -51,3 +51,8 @@ content/generated/
 
 # Editor setup walkthrough progress (local, non-secret)
 .editor-setup.local.json
+
+# Full-resolution originals kept by scripts/fetch-media.ts. Deliberately NOT
+# committed: push them to the org's own storage (see README) before the source
+# WordPress is retired, because after that they cannot be re-fetched.
+media-originals/

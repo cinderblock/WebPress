@@ -527,3 +527,20 @@ describe("only the migrated site's uploads are localized", () => {
     expect(rewriteMedia("/wp-content/uploads/a.jpg", "")).toBe("/media/a.jpg");
   });
 });
+
+describe("original archiving arguments", () => {
+  test("parses --archive without swallowing the input file", () => {
+    const a = parseMediaArgs(["e.xml", "--archive", "originals"]);
+    expect(a.file).toBe("e.xml");
+    expect(a.archive).toBe("originals");
+  });
+
+  test("archiving is opt-OUT, never opt-in", () => {
+    // The originals cannot be re-fetched once WordPress is retired, so the
+    // safe default has to be keeping them.
+    expect(parseMediaArgs(["e.xml"]).flags.has("--no-archive")).toBe(false);
+    expect(
+      parseMediaArgs(["e.xml", "--no-archive"]).flags.has("--no-archive"),
+    ).toBe(true);
+  });
+});

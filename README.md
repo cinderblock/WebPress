@@ -57,6 +57,39 @@ hand-edited, never committed.
 Site identity (name, tagline, canonical URL, timezone) and navigation are
 data in `content/config/` — the layout/structure stays in code.
 
+### Media
+
+`bun run scripts/fetch-media.ts <export.xml>` pulls the uploads your content
+actually references — not the whole media library, which in a real migration
+was 231 unused files and 130 MB — and rewrites every `wp-content/uploads`
+URL to a local `/media/...` path, so the site stops hot-linking WordPress.
+
+Images over 2000px on the long edge are downscaled and re-encoded (format
+preserved, since content references the exact filename). One real flyer scan
+went from 27.7 MiB to 413 KB. `--max-dimension`, `--quality` and
+`--no-optimize` control it; `content/media-manifest.json` records the
+settings and every file's original and stored size, so raising the ceiling
+later is a re-run with `--force`, not an archaeology project.
+
+**Untouched originals are kept in `media-originals/` by default** (gitignored
+— they're for archiving, not for serving). This matters because:
+
+> Once the source WordPress is switched off, the full-resolution originals
+> cannot be re-fetched. Copy them somewhere durable **before** retiring it.
+
+The archive is a plain directory tree, so push it wherever your organisation
+already keeps files — drag it into a shared drive, or use
+[rclone](https://rclone.org/), which handles Google Drive (including Shared
+Drives), Dropbox, S3, R2 and Box, and resumes:
+
+```sh
+rclone copy media-originals "gdrive:Website Archive/media-originals" --progress
+```
+
+WebPress deliberately has no built-in cloud uploader: that would mean owning
+OAuth tokens and each provider's quirks, to do worse what a dedicated sync
+tool already does well.
+
 ## Plugins
 
 Everything above the kernel is a plugin, listed in **`webpress.config.ts`**:
