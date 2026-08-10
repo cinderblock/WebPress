@@ -14,7 +14,7 @@
  */
 
 import { mkdir, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { derivativeKey, hashBytes } from "../webpress/derivative";
 import { MEDIA } from "../webpress/media";
 import {
@@ -410,7 +410,9 @@ if (import.meta.main) {
   const archiveDir =
     flags.has("--no-archive") || !MEDIA.archive.keepOriginals
       ? undefined
-      : join(root, archive ?? MEDIA.archive.dir);
+      : // resolve, not join: an absolute --archive path must be used as given,
+        // otherwise it gets concatenated onto root and produces nonsense.
+        resolve(root, archive ?? MEDIA.archive.dir);
   const optimize = flags.has("--no-optimize")
     ? undefined
     : {
