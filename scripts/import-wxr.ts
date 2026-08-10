@@ -15,7 +15,7 @@
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { parseWxr, summarize, wxrToFiles } from "./wxr";
+import { parseSiteUrl, parseWxr, summarize, wxrToFiles } from "./wxr";
 
 export interface ParsedArgs {
   file?: string;
@@ -82,6 +82,7 @@ if (import.meta.main) {
   const files = wxrToFiles(items, {
     includeUnpublished: flags.has("--drafts"),
     normalize: flags.has("--normalize"),
+    siteUrl: parseSiteUrl(xml),
   });
 
   const root = outDir ?? join(import.meta.dirname, "..");

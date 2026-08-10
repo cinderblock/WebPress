@@ -61,6 +61,12 @@ export interface ConvertOptions {
    * a word processor put curly quotes in post_content themselves.
    */
   normalize?: boolean;
+  /**
+   * Origin of the site being migrated. Only uploads on THIS host are pulled
+   * local; other sites keep their own URLs. Inferred from the items when
+   * omitted.
+   */
+  siteUrl?: string;
 }
 
 const asArray = <T>(v: T | T[] | undefined): T[] =>
@@ -206,15 +212,39 @@ export function mediaPathFor(url: string): string {
   return `/media/${name}`;
 }
 
+const bareHost = (host: string) => host.replace(/^www\./, "").toLowerCase();
+
 /**
- * Point every upload reference at our own copy. Without this the site keeps
- * hot-linking WordPress, and every image dies the day it's switched off —
- * measured: 67 references across 43 items in one real export.
+ * Point THIS SITE'S upload references at our own copy. Without this the site
+ * keeps hot-linking WordPress, and every image dies the day it's switched off
+ * — measured: 67 references across 43 items in one real export.
+ *
+ * Only the migrated site's own host is rewritten. Other WordPress sites are
+ * left completely alone: an earlier version rewrote every `/wp-content/
+ * uploads/` URL regardless of host, which silently redirected two documents
+ * hosted by OTHER organisations at our own domain, where
+ * they 404'd. Someone else's file is not ours to serve.
  */
-export function rewriteMedia(text: string): string {
+export function rewriteMedia(text: string, siteUrl: string): string {
+  let host = "";
+  try {
+    host = bareHost(new URL(siteUrl).host);
+  } catch {
+    // No usable site URL: only root-relative uploads can safely be localized.
+  }
+
   return text.replace(
-    /(?:https?:)?\/\/[^\s"')]+\/wp-content\/uploads\/([^\s"')]+)/g,
-    (_full, rest: string) => `/media/${rest.split("?")[0]}`,
+    /((?:https?:)?\/\/([^\s"')/]+))?\/wp-content\/uploads\/([^\s"')]+)/g,
+    (
+      full,
+      _prefix: string | undefined,
+      urlHost: string | undefined,
+      rest: string,
+    ) => {
+      // No host at all means a root-relative URL, which is always ours.
+      if (urlHost && (!host || bareHost(urlHost) !== host)) return full;
+      return `/media/${rest.split("?")[0]}`;
+    },
   );
 }
 
@@ -312,9 +342,9 @@ function clean(obj: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-function toMarkdown(body: string, normalize: boolean): string {
+function toMarkdown(body: string, normalize: boolean, siteUrl: string): string {
   const md = looksLikeHtml(body) ? htmlToMarkdown(body) : body.trim();
-  const local = rewriteMedia(md);
+  const local = rewriteMedia(md, siteUrl);
   return normalize ? fixText(local) : local;
 }
 
@@ -387,6 +417,12 @@ export function wxrToFiles(
 ): ImportFile[] {
   const { includeUnpublished = false, normalize = false } = options;
 
+  // Fall back to the first real permalink in the export.
+  const siteUrl =
+    options.siteUrl ||
+    items.map((i) => i.link).find((l) => l.startsWith("http")) ||
+    "";
+
   const venues = new Map<number, WxrItem>();
   const organizers = new Map<number, WxrItem>();
   // _thumbnail_id points at an attachment item elsewhere in the export.
@@ -411,7 +447,7 @@ export function wxrToFiles(
   const files: ImportFile[] = [];
 
   for (const item of wanted) {
-    const body = toMarkdown(item.content, normalize);
+    const body = toMarkdown(item.content, normalize, siteUrl);
     const slug = slugOf(item);
     const path = pathOf(item.link, slug);
 

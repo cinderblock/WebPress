@@ -380,7 +380,7 @@ describe("media", () => {
       '<img src="//old.com/wp-content/uploads/b.png">',
       "[link](http://old.com/wp-content/uploads/2023/01/c.pdf)",
     ].join("\n");
-    const out = rewriteMedia(body);
+    const out = rewriteMedia(body, "https://old.com");
     expect(out).not.toContain("wp-content/uploads");
     expect(out).toContain("/media/2024/03/a.jpg");
     expect(out).toContain("/media/b.png");
@@ -389,7 +389,7 @@ describe("media", () => {
 
   test("leaves unrelated URLs alone", () => {
     const body = "See https://example.com/about/ and /media/x.png";
-    expect(rewriteMedia(body)).toBe(body);
+    expect(rewriteMedia(body, "https://old.com")).toBe(body);
   });
 
   test("collects each attachment once, with its destination", () => {
@@ -491,5 +491,39 @@ describe("fetch-media arguments", () => {
     ];
     const [asset] = collectReferencedAssets(files, "https://e.com");
     expect(asset!.referencedBy).toEqual(["a.md", "b.md"]);
+  });
+});
+
+describe("only the migrated site's uploads are localized", () => {
+  const OWN = "https://mysite.org";
+
+  test("rewrites this site's uploads", () => {
+    const body = '<img src="https://mysite.org/wp-content/uploads/a.jpg">';
+    expect(rewriteMedia(body, OWN)).toContain("/media/a.jpg");
+  });
+
+  test("ignores www vs bare host", () => {
+    const body = '<img src="https://www.mysite.org/wp-content/uploads/a.jpg">';
+    expect(rewriteMedia(body, OWN)).toContain("/media/a.jpg");
+  });
+
+  test("LEAVES OTHER SITES ALONE", () => {
+    // Regression: rewriting every wp-content/uploads URL pointed two
+    // documents hosted by other organisations at our own domain, where they
+    // 404'd. Someone else's file is not ours to serve.
+    const body =
+      "[report](https://www.other.example/wp-content/uploads/2014/01/r.pdf)";
+    expect(rewriteMedia(body, OWN)).toBe(body);
+  });
+
+  test("still localizes root-relative uploads, which are always ours", () => {
+    const body = '<img src="/wp-content/uploads/2020/06/x.png">';
+    expect(rewriteMedia(body, OWN)).toContain("/media/2020/06/x.png");
+  });
+
+  test("with no site URL, only root-relative uploads are touched", () => {
+    const external = "https://other.org/wp-content/uploads/a.jpg";
+    expect(rewriteMedia(external, "")).toBe(external);
+    expect(rewriteMedia("/wp-content/uploads/a.jpg", "")).toBe("/media/a.jpg");
   });
 });
