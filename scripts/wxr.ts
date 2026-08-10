@@ -224,6 +224,12 @@ export interface Asset {
   url: string;
   /** Repo-relative destination, e.g. public/media/2024/03/photo.jpg */
   path: string;
+  /**
+   * Content files pointing at this asset. Populated for referenced assets so
+   * that skipping one (too large, 404) can name exactly what it breaks
+   * instead of leaving a silent hole.
+   */
+  referencedBy?: string[];
 }
 
 /** The site's own origin, for turning /media/ paths back into source URLs. */
@@ -252,22 +258,27 @@ export function collectReferencedAssets(
   files: ImportFile[],
   siteUrl: string,
 ): Asset[] {
-  const seen = new Set<string>();
-  const assets: Asset[] = [];
+  const byPath = new Map<string, Asset>();
   const base = siteUrl.replace(/\/$/, "");
 
   for (const file of files) {
     for (const ref of file.content.match(/\/media\/[^\s"')\]]+/g) ?? []) {
       const path = ref.replace(/[.,)]+$/, "");
-      if (seen.has(path)) continue;
-      seen.add(path);
-      assets.push({
+      const existing = byPath.get(path);
+      if (existing) {
+        if (!existing.referencedBy!.includes(file.path)) {
+          existing.referencedBy!.push(file.path);
+        }
+        continue;
+      }
+      byPath.set(path, {
         url: `${base}/wp-content/uploads/${path.slice("/media/".length)}`,
         path: `public${path}`,
+        referencedBy: [file.path],
       });
     }
   }
-  return assets;
+  return [...byPath.values()];
 }
 
 /**

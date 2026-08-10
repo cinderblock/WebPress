@@ -18,6 +18,7 @@ import {
   wxrToFiles,
 } from "./wxr";
 import { parseArgs } from "./import-wxr";
+import { parseMediaArgs } from "./fetch-media";
 
 const ch = (code: number) => String.fromCodePoint(code);
 const RIGHT_SINGLE = ch(0x2019);
@@ -433,6 +434,7 @@ describe("referenced media (not the whole library)", () => {
       {
         url: "https://example.com/wp-content/uploads/2024/03/a.jpg",
         path: "public/media/2024/03/a.jpg",
+        referencedBy: ["content/pages/a.md"],
       },
     ]);
   });
@@ -455,5 +457,39 @@ describe("referenced media (not the whole library)", () => {
       { path: "a.md", content: "See /media/x.png, and /media/x.png." },
     ];
     expect(collectReferencedAssets(files, "https://e.com")).toHaveLength(1);
+  });
+});
+
+describe("fetch-media arguments", () => {
+  test("parses the size cap and never eats the input file", () => {
+    const a = parseMediaArgs(["export.xml", "--max-mib", "5", "--drafts"]);
+    expect(a.file).toBe("export.xml");
+    expect(a.maxMib).toBe(5);
+    expect(a.flags.has("--drafts")).toBe(true);
+  });
+
+  test("handles every option together in any order", () => {
+    const a = parseMediaArgs([
+      "--out",
+      "build/x",
+      "--limit",
+      "3",
+      "e.xml",
+      "--max-mib",
+      "25",
+    ]);
+    expect(a.file).toBe("e.xml");
+    expect(a.outDir).toBe("build/x");
+    expect(a.limit).toBe(3);
+    expect(a.maxMib).toBe(25);
+  });
+
+  test("records which content references an asset", () => {
+    const files = [
+      { path: "a.md", content: "/media/x.png" },
+      { path: "b.md", content: "/media/x.png" },
+    ];
+    const [asset] = collectReferencedAssets(files, "https://e.com");
+    expect(asset!.referencedBy).toEqual(["a.md", "b.md"]);
   });
 });

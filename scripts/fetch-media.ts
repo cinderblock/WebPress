@@ -38,15 +38,19 @@ export function parseMediaArgs(argv: string[]) {
   };
   const outDir = valueOf("--out");
   const limitRaw = valueOf("--limit");
+  const maxRaw = valueOf("--max-mib");
   const consumed = new Set(
-    [argv.indexOf("--out") + 1, argv.indexOf("--limit") + 1].filter(
-      (i) => i > 0,
-    ),
+    [
+      argv.indexOf("--out") + 1,
+      argv.indexOf("--limit") + 1,
+      argv.indexOf("--max-mib") + 1,
+    ].filter((i) => i > 0),
   );
   return {
     flags,
     outDir,
     limit: limitRaw ? Number(limitRaw) : undefined,
+    maxMib: maxRaw ? Number(maxRaw) : undefined,
     file: argv.find((a, i) => !a.startsWith("--") && !consumed.has(i)),
   };
 }
@@ -60,10 +64,15 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
+const mib = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MiB`;
+
+type Outcome = "ok" | "skipped" | "failed" | "too-big";
+
 async function download(
   asset: Asset,
   root: string,
-): Promise<"ok" | "skipped" | "failed"> {
+  maxBytes: number,
+): Promise<Outcome> {
   const dest = join(root, asset.path);
   if (await exists(dest)) return "skipped";
 
@@ -75,12 +84,24 @@ async function download(
     return "failed";
   }
 
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > MAX_ASSET_BYTES) {
+  // Check the declared size before reading the body, so an oversized file
+  // costs nothing to reject.
+  const declared = Number(response.headers.get("content-length") ?? 0);
+  if (declared > maxBytes) {
+    await response.body?.cancel();
     console.error(
-      `  ${(bytes.byteLength / 1048576).toFixed(1)} MiB exceeds the 25 MiB ` +
-        `Workers asset limit and will fail to deploy: ${asset.path}`,
+      `  too big (${mib(declared)}): ${asset.path}` +
+        (asset.referencedBy?.length
+          ? `\n      referenced by ${asset.referencedBy.join(", ")}`
+          : ""),
     );
+    return "too-big";
+  }
+
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength > maxBytes) {
+    console.error(`  too big (${mib(bytes.byteLength)}): ${asset.path}`);
+    return "too-big";
   }
 
   await mkdir(dirname(dest), { recursive: true });
@@ -89,7 +110,9 @@ async function download(
 }
 
 if (import.meta.main) {
-  const { file, outDir, limit, flags } = parseMediaArgs(process.argv.slice(2));
+  const { file, outDir, limit, maxMib, flags } = parseMediaArgs(
+    process.argv.slice(2),
+  );
 
   if (!file) {
     console.error(
@@ -100,6 +123,8 @@ if (import.meta.main) {
         "  --drafts     also count media referenced by unpublished content\n" +
         "  --out <dir>  write under <dir> instead of the repo root\n" +
         "  --limit N    only fetch the first N assets (for a smoke test)\n" +
+        "  --max-mib N  skip files larger than N MiB (default 25, the\n" +
+        "               Workers Static Assets limit)\n" +
         "  --dry-run    list what would be fetched\n",
     );
     process.exit(1);
@@ -133,14 +158,15 @@ if (import.meta.main) {
   }
 
   const root = outDir ?? join(import.meta.dirname, "..");
-  const tally = { ok: 0, skipped: 0, failed: 0 };
+  const maxBytes = maxMib ? maxMib * 1048576 : MAX_ASSET_BYTES;
+  const tally = { ok: 0, skipped: 0, failed: 0, "too-big": 0 };
   const queue = [...assets];
 
   await Promise.all(
     Array.from({ length: CONCURRENCY }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         try {
-          tally[await download(next, root)]++;
+          tally[await download(next, root, maxBytes)]++;
         } catch (error) {
           console.error(`  ${next.url}: ${(error as Error).message}`);
           tally.failed++;
@@ -151,7 +177,14 @@ if (import.meta.main) {
 
   console.log(
     `\nDownloaded ${tally.ok}, skipped ${tally.skipped} (already present), ` +
-      `failed ${tally.failed}.`,
+      `too big ${tally["too-big"]}, failed ${tally.failed}.`,
   );
+  if (tally["too-big"] > 0) {
+    console.log(
+      `\nFiles over ${mib(maxBytes)} were left behind — Workers Static Assets ` +
+        `will not serve them.\nRe-export them at web resolution, or remove the ` +
+        `reference from the content named above.`,
+    );
+  }
   if (tally.failed > 0) process.exit(1);
 }
