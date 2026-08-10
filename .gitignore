@@ -56,3 +56,6 @@ content/generated/
 # committed: push them to the org's own storage (see README) before the source
 # WordPress is retired, because after that they cannot be re-fetched.
 media-originals/
+
+# Processed-image cache (content-addressed build artifact)
+.cache/

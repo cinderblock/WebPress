@@ -15,6 +15,7 @@
 
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { derivativeKey, hashBytes } from "../webpress/derivative";
 import { MEDIA } from "../webpress/media";
 import {
   collectAssets,
@@ -80,6 +81,65 @@ async function exists(path: string): Promise<boolean> {
 
 const mib = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MiB`;
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(0)} KB`;
+
+/**
+ * Version of the encoder, folded into every cache key. Upgrading sharp can
+ * change the bytes it emits, and quietly serving a mixture of old and new
+ * encodings is worse than reprocessing once.
+ */
+const ENCODER = `sharp@${sharpVersion()}`;
+
+function sharpVersion(): string {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require("sharp/package.json").version as string;
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
+ * Content-addressed cache of processed images, so a rebuild does not redo
+ * work it has already done.
+ *
+ * The key covers the source bytes AND every setting that affects output, so
+ * a hit is only ever a genuine hit: change the policy and keys change,
+ * change it back and the old entries are hits again. Kept OUTSIDE the repo
+ * (gitignored) because it is a build artifact, not source.
+ */
+async function cachedOptimize(
+  original: Uint8Array,
+  extension: string,
+  optimize: OptimizeOptions,
+  cacheDir: string | undefined,
+): Promise<{ bytes: Uint8Array<ArrayBufferLike>; cached: boolean }> {
+  if (!cacheDir) {
+    return {
+      bytes: await optimizeImage(original, extension, optimize),
+      cached: false,
+    };
+  }
+
+  const key = await derivativeKey(await hashBytes(original), {
+    maxDimension: optimize.maxDimension,
+    quality: optimize.quality,
+    format: extension.toLowerCase(),
+    encoder: ENCODER,
+  });
+  const entry = join(cacheDir, `${key}.${extension.toLowerCase()}`);
+
+  try {
+    const hit = new Uint8Array(await Bun.file(entry).arrayBuffer());
+    if (hit.byteLength > 0) return { bytes: hit, cached: true };
+  } catch {
+    // Miss; fall through and do the work.
+  }
+
+  const bytes = await optimizeImage(original, extension, optimize);
+  await mkdir(dirname(entry), { recursive: true });
+  await writeFile(entry, bytes);
+  return { bytes, cached: false };
+}
 
 /** Formats worth resizing. Anything else (PDF, CSV) passes through. */
 const RASTER = new Set(["jpg", "jpeg", "png", "webp"]);
@@ -213,6 +273,8 @@ async function download(
   force: boolean,
   records: MediaRecord[],
   archiveDir: string | undefined,
+  cacheDir: string | undefined,
+  stats: { cached: number },
 ): Promise<Outcome> {
   const dest = join(root, asset.path);
   if (!force && (await exists(dest))) return "skipped";
@@ -235,8 +297,15 @@ async function download(
   let bytes: Uint8Array<ArrayBufferLike> = original;
   if (optimize) {
     try {
-      bytes = await optimizeImage(original, extension, optimize);
-      if (bytes.byteLength < original.byteLength) {
+      const result = await cachedOptimize(
+        original,
+        extension,
+        optimize,
+        cacheDir,
+      );
+      bytes = result.bytes;
+      if (result.cached) stats.cached++;
+      if (!result.cached && bytes.byteLength < original.byteLength) {
         console.log(
           `  optimized ${asset.path.replace("public/media/", "")}: ` +
             `${mib(original.byteLength)} -> ${kb(bytes.byteLength)}`,
@@ -349,6 +418,13 @@ if (import.meta.main) {
         quality: quality ?? MEDIA.quality,
       };
   const tally = { ok: 0, skipped: 0, failed: 0, "too-big": 0 };
+  const stats = { cached: 0 };
+  // Deliberately NOT under --out: the cache is machine-local build state,
+  // shared across preview runs and real runs alike. Anchoring it to --out
+  // made every run cold, which defeats the point.
+  const cacheDir = flags.has("--no-cache")
+    ? undefined
+    : join(import.meta.dirname, "..", ".cache/media");
   const records: MediaRecord[] = [];
   const queue = [...assets];
 
@@ -365,6 +441,8 @@ if (import.meta.main) {
               flags.has("--force"),
               records,
               archiveDir,
+              cacheDir,
+              stats,
             )
           ]++;
         } catch (error) {
@@ -401,7 +479,9 @@ if (import.meta.main) {
 
   console.log(
     `\nDownloaded ${tally.ok}, skipped ${tally.skipped} (already present), ` +
-      `too big ${tally["too-big"]}, failed ${tally.failed}.`,
+      `too big ${tally["too-big"]}, failed ${tally.failed}` +
+      (stats.cached ? `, ${stats.cached} reused from cache` : "") +
+      ".",
   );
   if (tally["too-big"] > 0) {
     console.log(
