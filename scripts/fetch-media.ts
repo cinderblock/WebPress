@@ -190,7 +190,17 @@ async function archiveOriginal(
   // public/media/2025/07/x.jpg -> <archive>/2025/07/x.jpg
   const relative = asset.path.replace(/^public\/media\//, "");
   const dest = join(archiveDir, relative);
-  if (await exists(dest)) return;
+
+  // Compare SIZE, not mere existence. A half-written file from an
+  // interrupted run exists but is not an archive of anything, and skipping
+  // on existence alone made that damage permanent — the repair run would
+  // walk straight past it. verify-archive reports exactly this case.
+  try {
+    if ((await stat(dest)).size === bytes.byteLength) return;
+  } catch {
+    // Not there yet; write it.
+  }
+
   await mkdir(dirname(dest), { recursive: true });
   await writeFile(dest, bytes);
 }
