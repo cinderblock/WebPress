@@ -43,6 +43,8 @@ export interface WxrItem {
   tags: string[];
   /** postmeta, e.g. The Events Calendar's _EventStartDate. */
   meta: Record<string, string>;
+  /** Source URL, for attachments only. */
+  attachmentUrl: string;
 }
 
 export interface ImportFile {
@@ -123,6 +125,7 @@ export function parseWxr(xml: string): WxrItem[] {
       categories: named("category"),
       tags: named("post_tag"),
       meta,
+      attachmentUrl: text(item["wp:attachment_url"]),
     };
   });
 }
@@ -188,6 +191,61 @@ function pageFileKey(path: string): string {
   return trimmed === "" ? "index" : trimmed;
 }
 
+/**
+ * Where a WordPress upload lives once it's ours.
+ *
+ * `https://site.com/wp-content/uploads/2024/03/photo.jpg` -> `/media/2024/03/photo.jpg`
+ *
+ * The year/month structure is kept because WordPress guarantees uniqueness
+ * only within it — flattening would collide on names like `logo.png`.
+ */
+export function mediaPathFor(url: string): string {
+  const match = url.match(/\/wp-content\/uploads\/(.+)$/);
+  if (match) return `/media/${match[1]!.split("?")[0]}`;
+  const name = url.split("/").pop()?.split("?")[0] ?? "file";
+  return `/media/${name}`;
+}
+
+/**
+ * Point every upload reference at our own copy. Without this the site keeps
+ * hot-linking WordPress, and every image dies the day it's switched off —
+ * measured: 67 references across 43 items in one real export.
+ */
+export function rewriteMedia(text: string): string {
+  return text.replace(
+    /(?:https?:)?\/\/[^\s"')]+\/wp-content\/uploads\/([^\s"')]+)/g,
+    (_full, rest: string) => `/media/${rest.split("?")[0]}`,
+  );
+}
+
+/** An upload to copy across, paired with where it should land. */
+export interface Asset {
+  /** Original URL on the WordPress site. */
+  url: string;
+  /** Repo-relative destination, e.g. public/media/2024/03/photo.jpg */
+  path: string;
+}
+
+/**
+ * Every attachment in the export, with its destination. Returned separately
+ * from the content files because fetching them needs the network — the
+ * CLI downloads them, and the browser wizard can commit them via the API.
+ */
+export function collectAssets(items: WxrItem[]): Asset[] {
+  const seen = new Set<string>();
+  const assets: Asset[] = [];
+  for (const item of items) {
+    if (item.type !== "attachment" || !item.attachmentUrl) continue;
+    if (seen.has(item.attachmentUrl)) continue;
+    seen.add(item.attachmentUrl);
+    assets.push({
+      url: item.attachmentUrl,
+      path: `public${mediaPathFor(item.attachmentUrl)}`,
+    });
+  }
+  return assets;
+}
+
 /** Drop empty values so frontmatter stays clean. */
 function clean(obj: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -201,7 +259,8 @@ function clean(obj: Record<string, unknown>): Record<string, unknown> {
 
 function toMarkdown(body: string, normalize: boolean): string {
   const md = looksLikeHtml(body) ? htmlToMarkdown(body) : body.trim();
-  return normalize ? fixText(md) : md;
+  const local = rewriteMedia(md);
+  return normalize ? fixText(local) : local;
 }
 
 function serialize(
@@ -275,10 +334,18 @@ export function wxrToFiles(
 
   const venues = new Map<number, WxrItem>();
   const organizers = new Map<number, WxrItem>();
+  // _thumbnail_id points at an attachment item elsewhere in the export.
+  const media = new Map<number, string>();
   for (const item of items) {
     if (item.type === "tribe_venue") venues.set(item.id, item);
     if (item.type === "tribe_organizer") organizers.set(item.id, item);
+    if (item.type === "attachment" && item.attachmentUrl) {
+      media.set(item.id, mediaPathFor(item.attachmentUrl));
+    }
   }
+
+  const featuredImageOf = (item: WxrItem) =>
+    media.get(Number(item.meta._thumbnail_id));
 
   const wanted = items.filter(
     (item) =>
@@ -303,6 +370,7 @@ export function wxrToFiles(
             path,
             title: item.title,
             modified: item.modified,
+            featuredImage: featuredImageOf(item),
             parent: item.parent || undefined,
             order: item.menuOrder || undefined,
             status: item.status === "publish" ? undefined : item.status,
@@ -327,6 +395,7 @@ export function wxrToFiles(
             date: item.date,
             modified: item.modified,
             excerpt: item.excerpt,
+            featuredImage: featuredImageOf(item),
             categories: item.categories,
             tags: item.tags,
             status: item.status === "publish" ? undefined : item.status,
@@ -359,6 +428,7 @@ export function wxrToFiles(
             virtualUrl: item.meta._VirtualURL,
             venue: venueOf(item, venues),
             organizer: organizerOf(item, organizers),
+            image: featuredImageOf(item),
             categories: item.categories,
             status: item.status === "publish" ? undefined : item.status,
           },

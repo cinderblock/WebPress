@@ -7,7 +7,14 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { parseWxr, summarize, wxrToFiles } from "./wxr";
+import {
+  collectAssets,
+  mediaPathFor,
+  parseWxr,
+  rewriteMedia,
+  summarize,
+  wxrToFiles,
+} from "./wxr";
 import { parseArgs } from "./import-wxr";
 
 const ch = (code: number) => String.fromCodePoint(code);
@@ -340,5 +347,68 @@ describe("path derivation never loses items", () => {
   test("produces unique paths for the whole fixture", () => {
     const files = wxrToFiles(parseWxr(WXR), { includeUnpublished: true });
     expect(new Set(files.map((f) => f.path)).size).toBe(files.length);
+  });
+});
+
+describe("media", () => {
+  test("maps an uploads URL into our own /media tree", () => {
+    expect(mediaPathFor("https://x.com/wp-content/uploads/2024/03/a.jpg")).toBe(
+      "/media/2024/03/a.jpg",
+    );
+    // Query strings (cache busters) must not end up in the filename.
+    expect(mediaPathFor("https://x.com/wp-content/uploads/a.png?v=2")).toBe(
+      "/media/a.png",
+    );
+    // Keeps the year/month dirs: WP only guarantees uniqueness within them.
+    expect(
+      mediaPathFor("https://x.com/wp-content/uploads/2024/03/logo.png"),
+    ).not.toBe("/media/logo.png");
+  });
+
+  test("falls back to the basename for non-uploads URLs", () => {
+    expect(mediaPathFor("https://x.com/files/report.pdf")).toBe(
+      "/media/report.pdf",
+    );
+  });
+
+  test("rewrites every upload reference, whatever the host or protocol", () => {
+    const body = [
+      '<img src="https://old.com/wp-content/uploads/2024/03/a.jpg">',
+      '<img src="//old.com/wp-content/uploads/b.png">',
+      "[link](http://old.com/wp-content/uploads/2023/01/c.pdf)",
+    ].join("\n");
+    const out = rewriteMedia(body);
+    expect(out).not.toContain("wp-content/uploads");
+    expect(out).toContain("/media/2024/03/a.jpg");
+    expect(out).toContain("/media/b.png");
+    expect(out).toContain("/media/2023/01/c.pdf");
+  });
+
+  test("leaves unrelated URLs alone", () => {
+    const body = "See https://example.com/about/ and /media/x.png";
+    expect(rewriteMedia(body)).toBe(body);
+  });
+
+  test("collects each attachment once, with its destination", () => {
+    const withMedia = WXR.replace(
+      "</channel>",
+      `<item>
+        <title>Photo</title>
+        <link>https://example.com/photo/</link>
+        <wp:post_id>900</wp:post_id>
+        <wp:post_date>2026-01-01 00:00:00</wp:post_date>
+        <wp:post_name>photo</wp:post_name>
+        <wp:status>inherit</wp:status>
+        <wp:post_type>attachment</wp:post_type>
+        <wp:attachment_url>https://example.com/wp-content/uploads/2026/01/photo.jpg</wp:attachment_url>
+      </item></channel>`,
+    );
+    const assets = collectAssets(parseWxr(withMedia));
+    expect(assets).toEqual([
+      {
+        url: "https://example.com/wp-content/uploads/2026/01/photo.jpg",
+        path: "public/media/2026/01/photo.jpg",
+      },
+    ]);
   });
 });
