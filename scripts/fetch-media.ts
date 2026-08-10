@@ -39,11 +39,15 @@ export function parseMediaArgs(argv: string[]) {
   const outDir = valueOf("--out");
   const limitRaw = valueOf("--limit");
   const maxRaw = valueOf("--max-mib");
+  const dimRaw = valueOf("--max-dimension");
+  const qualityRaw = valueOf("--quality");
   const consumed = new Set(
     [
       argv.indexOf("--out") + 1,
       argv.indexOf("--limit") + 1,
       argv.indexOf("--max-mib") + 1,
+      argv.indexOf("--max-dimension") + 1,
+      argv.indexOf("--quality") + 1,
     ].filter((i) => i > 0),
   );
   return {
@@ -51,6 +55,8 @@ export function parseMediaArgs(argv: string[]) {
     outDir,
     limit: limitRaw ? Number(limitRaw) : undefined,
     maxMib: maxRaw ? Number(maxRaw) : undefined,
+    maxDimension: dimRaw ? Number(dimRaw) : undefined,
+    quality: qualityRaw ? Number(qualityRaw) : undefined,
     file: argv.find((a, i) => !a.startsWith("--") && !consumed.has(i)),
   };
 }
@@ -65,6 +71,70 @@ async function exists(path: string): Promise<boolean> {
 }
 
 const mib = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MiB`;
+const kb = (bytes: number) => `${(bytes / 1024).toFixed(0)} KB`;
+
+/** Formats worth resizing. Anything else (PDF, CSV) passes through. */
+const RASTER = new Set(["jpg", "jpeg", "png", "webp"]);
+
+/** Re-encode anything at least this large, even if within the dimension cap. */
+const OPTIMIZE_OVER_BYTES = 1048576;
+
+export interface OptimizeOptions {
+  /** Longest edge, in pixels. */
+  maxDimension: number;
+  /** JPEG/WebP quality. */
+  quality: number;
+}
+
+/**
+ * Downscale oversized uploads to something a website should actually serve.
+ *
+ * WordPress media libraries are full of camera and scanner originals — this
+ * export contained a 10625x13750 flyer scan at 27.7 MiB, which is both
+ * undeployable (over the 25 MiB Workers limit) and absurd to send to a
+ * phone. At 2000px it is 413 KB and still perfectly readable.
+ *
+ * The format is always preserved: content references the exact filename, so
+ * turning a .png into .webp would break every link to it. Returns the
+ * original bytes if the result is not actually smaller.
+ */
+export async function optimizeImage(
+  bytes: Uint8Array,
+  extension: string,
+  options: OptimizeOptions,
+): Promise<Uint8Array> {
+  if (!RASTER.has(extension.toLowerCase())) return bytes;
+
+  const sharp = (await import("sharp")).default;
+  const image = sharp(bytes, { animated: true });
+  const meta = await image.metadata();
+  const longest = Math.max(meta.width ?? 0, meta.height ?? 0);
+
+  const oversized = longest > options.maxDimension;
+  const heavy = bytes.byteLength > OPTIMIZE_OVER_BYTES;
+  if (!oversized && !heavy) return bytes;
+
+  // .rotate() with no argument applies EXIF orientation, which must happen
+  // before resizing or a portrait photo gets the landscape box.
+  let pipeline = image.rotate().resize({
+    width: options.maxDimension,
+    height: options.maxDimension,
+    fit: "inside",
+    withoutEnlargement: true,
+  });
+
+  pipeline =
+    extension.toLowerCase() === "png"
+      ? pipeline.png({ compressionLevel: 9, palette: true })
+      : extension.toLowerCase() === "webp"
+        ? pipeline.webp({ quality: options.quality })
+        : pipeline.jpeg({ quality: options.quality, mozjpeg: true });
+
+  const out = new Uint8Array(await pipeline.toBuffer());
+
+  // Never make a file bigger by "optimizing" it.
+  return out.byteLength < bytes.byteLength ? out : bytes;
+}
 
 type Outcome = "ok" | "skipped" | "failed" | "too-big";
 
@@ -72,6 +142,7 @@ async function download(
   asset: Asset,
   root: string,
   maxBytes: number,
+  optimize: OptimizeOptions | undefined,
 ): Promise<Outcome> {
   const dest = join(root, asset.path);
   if (await exists(dest)) return "skipped";
@@ -84,23 +155,34 @@ async function download(
     return "failed";
   }
 
-  // Check the declared size before reading the body, so an oversized file
-  // costs nothing to reject.
-  const declared = Number(response.headers.get("content-length") ?? 0);
-  if (declared > maxBytes) {
-    await response.body?.cancel();
+  const original = new Uint8Array(await response.arrayBuffer());
+  const extension = asset.path.split(".").pop() ?? "";
+
+  let bytes: Uint8Array<ArrayBufferLike> = original;
+  if (optimize) {
+    try {
+      bytes = await optimizeImage(original, extension, optimize);
+      if (bytes.byteLength < original.byteLength) {
+        console.log(
+          `  optimized ${asset.path.replace("public/media/", "")}: ` +
+            `${mib(original.byteLength)} -> ${kb(bytes.byteLength)}`,
+        );
+      }
+    } catch (error) {
+      // A corrupt or exotic image should not fail the whole migration.
+      console.error(
+        `  could not optimize ${asset.path}: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  if (bytes.byteLength > maxBytes) {
     console.error(
-      `  too big (${mib(declared)}): ${asset.path}` +
+      `  too big (${mib(bytes.byteLength)}): ${asset.path}` +
         (asset.referencedBy?.length
           ? `\n      referenced by ${asset.referencedBy.join(", ")}`
           : ""),
     );
-    return "too-big";
-  }
-
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > maxBytes) {
-    console.error(`  too big (${mib(bytes.byteLength)}): ${asset.path}`);
     return "too-big";
   }
 
@@ -110,9 +192,8 @@ async function download(
 }
 
 if (import.meta.main) {
-  const { file, outDir, limit, maxMib, flags } = parseMediaArgs(
-    process.argv.slice(2),
-  );
+  const { file, outDir, limit, maxMib, maxDimension, quality, flags } =
+    parseMediaArgs(process.argv.slice(2));
 
   if (!file) {
     console.error(
@@ -125,6 +206,10 @@ if (import.meta.main) {
         "  --limit N    only fetch the first N assets (for a smoke test)\n" +
         "  --max-mib N  skip files larger than N MiB (default 25, the\n" +
         "               Workers Static Assets limit)\n" +
+        "  --max-dimension N  downscale images over N px on the long edge\n" +
+        "                     (default 2000)\n" +
+        "  --quality N        JPEG/WebP quality when re-encoding (default 85)\n" +
+        "  --no-optimize      keep originals byte-for-byte\n" +
         "  --dry-run    list what would be fetched\n",
     );
     process.exit(1);
@@ -159,6 +244,9 @@ if (import.meta.main) {
 
   const root = outDir ?? join(import.meta.dirname, "..");
   const maxBytes = maxMib ? maxMib * 1048576 : MAX_ASSET_BYTES;
+  const optimize = flags.has("--no-optimize")
+    ? undefined
+    : { maxDimension: maxDimension ?? 2000, quality: quality ?? 85 };
   const tally = { ok: 0, skipped: 0, failed: 0, "too-big": 0 };
   const queue = [...assets];
 
@@ -166,7 +254,7 @@ if (import.meta.main) {
     Array.from({ length: CONCURRENCY }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         try {
-          tally[await download(next, root, maxBytes)]++;
+          tally[await download(next, root, maxBytes, optimize)]++;
         } catch (error) {
           console.error(`  ${next.url}: ${(error as Error).message}`);
           tally.failed++;
