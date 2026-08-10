@@ -26,6 +26,12 @@ export interface ArchivePolicy {
   keepOriginals: boolean;
   /** Where originals are written. Gitignored; sync it somewhere durable. */
   dir: string;
+  /**
+   * Durable destination the staging dir syncs to. R2 was chosen: free at
+   * this scale, same account as the deploy, and the Worker can mint signed
+   * upload URLs so bytes never pass through it.
+   */
+  remote?: string;
 }
 
 export interface MediaPolicy {

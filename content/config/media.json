@@ -4,6 +4,8 @@
   "maxMib": 25,
   "archive": {
     "keepOriginals": true,
-    "dir": "media-originals"
+    "dir": "media-originals",
+    "//": "Originals sync to R2. The dir is a staging area, not the archive of record.",
+    "remote": "r2"
   }
 }
