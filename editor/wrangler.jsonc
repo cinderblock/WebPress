@@ -29,6 +29,12 @@
     // Set by scripts/setup-editor.ts after you install the GitHub App.
     "GH_INSTALLATION_ID": "",
     "GITLAB_PROJECT_ID": "",
+    // Cloudflare Access. Both are REQUIRED: without them the editor refuses
+    // every request, because it commits to your repo as a trusted GitHub App
+    // and an unconfigured deploy would otherwise be open to anyone with the
+    // URL. `bun run setup:editor` fills these in.
+    //
+    // For local development only, add: "REQUIRE_ACCESS": "false"
     "CF_ACCESS_TEAM_DOMAIN": "",
     "CF_ACCESS_AUD": "",
   },

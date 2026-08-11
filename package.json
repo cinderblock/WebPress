@@ -16,7 +16,7 @@
     "cf:dev": "bun run build && wrangler dev",
     "test": "playwright test",
     "test:ui": "playwright test --ui",
-    "test:unit": "bun test scripts plugins webpress",
+    "test:unit": "bun test scripts plugins webpress editor/src",
     "check:paths": "bun run scripts/check-paths.ts",
     "check:chars": "bun run scripts/check-chars.ts",
     "verify:archive": "bun run scripts/verify-archive.ts",

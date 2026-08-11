@@ -9,20 +9,41 @@
  * it's signed by Cloudflare and cannot be forged, so we verify it here against
  * the team's public JWKS and pin the application `aud`.
  *
- * Configured via CF_ACCESS_TEAM_DOMAIN + CF_ACCESS_AUD (see setup:editor). When
- * both are present, verification is MANDATORY and unauthenticated requests are
- * rejected. When absent (local `wrangler dev`, or a not-yet-hardened install),
- * we fall back to the injected email header so development still works — a
- * deployment reachable from the internet MUST set both vars.
+ * Configured via CF_ACCESS_TEAM_DOMAIN + CF_ACCESS_AUD (see setup:editor).
+ *
+ * This FAILS CLOSED. An earlier version fell back to trusting the email header
+ * whenever the two vars were absent — which is the shipped default — so a
+ * fresh deploy was open to anyone who knew its URL, and looked completely
+ * normal while being so. Misconfiguration must not be indistinguishable from
+ * correct configuration.
+ *
+ * `REQUIRE_ACCESS: "false"` is the deliberate, visible escape hatch for local
+ * development. It has to be written down to take effect, and the UI shows a
+ * banner while it is set.
  */
 
 import type { Author } from "./git/github";
 
 export class AuthError extends Error {}
 
-interface AccessEnv {
+export interface AccessEnv {
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
+  /** Set to "false" ONLY for local dev. Absence means enforce. */
+  REQUIRE_ACCESS?: string;
+}
+
+/** Absence means enforce: the insecure state has to be written down. */
+export function enforcing(env: AccessEnv): boolean {
+  return (env.REQUIRE_ACCESS ?? "true").toLowerCase() !== "false";
+}
+
+/** Why the editor is unprotected, or null when it is protected. */
+export function unprotectedReason(env: AccessEnv): string | null {
+  if (!enforcing(env)) return "REQUIRE_ACCESS is set to false";
+  if (!env.CF_ACCESS_TEAM_DOMAIN) return "CF_ACCESS_TEAM_DOMAIN is not set";
+  if (!env.CF_ACCESS_AUD) return "CF_ACCESS_AUD is not set";
+  return null;
 }
 
 // ---- base64url --------------------------------------------------------------
@@ -147,9 +168,11 @@ async function verifyAccessJwt(
 }
 
 /**
- * Resolve the authenticated editor for a request. Verifies the Access JWT when
- * CF_ACCESS_TEAM_DOMAIN + CF_ACCESS_AUD are configured (fail-closed); otherwise
- * falls back to the injected email header for local/unhardened development.
+ * Resolve the authenticated editor for a request.
+ *
+ * The editor commits to the repository as a trusted GitHub App, so this check
+ * is the only thing between the public internet and write access. It refuses
+ * to run unconfigured.
  */
 export async function authenticate(
   request: Request,
@@ -170,10 +193,17 @@ export async function authenticate(
     return { name: email, email };
   }
 
-  // Unhardened / local dev: trust the Access-injected email header, synthesizing
-  // a placeholder when even that is absent (bare `wrangler dev`). This path is
-  // NOT a security boundary — a deployment exposed to the internet MUST set the
-  // two vars above so the JWT is actually verified.
+  // Not configured. Refuse, unless someone explicitly opted out for local dev.
+  if (enforcing(env)) {
+    throw new AuthError(
+      `Editor is not protected: ${unprotectedReason(env)}. Set ` +
+        "CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD (see `bun run setup:editor`), " +
+        'or set REQUIRE_ACCESS: "false" for local development.',
+    );
+  }
+
+  // Local development only. NOT a security boundary: this header is trivially
+  // forged by anything that can reach the Worker directly.
   const email =
     request.headers.get("Cf-Access-Authenticated-User-Email") ??
     "editor@webpress";
