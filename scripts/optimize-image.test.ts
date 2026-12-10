@@ -7,6 +7,9 @@ import { describe, expect, test } from "bun:test";
 import { optimizeImage } from "./fetch-media";
 
 const OPTS = { maxDimension: 2000, quality: 85 };
+// Several full-size encodes in one test: Bun's 5 s default timed out on a
+// machine busy with other jobs (100% CPU).
+const ENCODE_TIMEOUT = 30_000;
 
 async function make(
   width: number,
@@ -68,17 +71,25 @@ describe("optimizeImage", () => {
     expect(await optimizeImage(pdf, "csv", OPTS)).toBe(pdf);
   });
 
-  test("never returns more bytes than it was given", async () => {
-    for (const [w, h, f] of [
-      [2400, 100, "jpeg"],
-      [100, 2400, "png"],
-      [2100, 2100, "jpeg"],
-    ] as const) {
-      const input = await make(w, h, f);
-      const out = await optimizeImage(input, f === "png" ? "png" : "jpg", OPTS);
-      expect(out.byteLength).toBeLessThanOrEqual(input.byteLength);
-    }
-  });
+  test(
+    "never returns more bytes than it was given",
+    async () => {
+      for (const [w, h, f] of [
+        [2400, 100, "jpeg"],
+        [100, 2400, "png"],
+        [2100, 2100, "jpeg"],
+      ] as const) {
+        const input = await make(w, h, f);
+        const out = await optimizeImage(
+          input,
+          f === "png" ? "png" : "jpg",
+          OPTS,
+        );
+        expect(out.byteLength).toBeLessThanOrEqual(input.byteLength);
+      }
+    },
+    ENCODE_TIMEOUT,
+  );
 
   test("honours a custom dimension cap", async () => {
     const big = await make(3000, 3000, "jpeg");
