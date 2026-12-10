@@ -1,20 +1,15 @@
 import type { MetaFunction } from "react-router";
 import { Link } from "react-router";
-import { SITE } from "~/lib/site";
+import { SITE, pageMeta } from "~/lib/site";
 import { sections } from "../../content/generated/sections";
 import { sectionsFor } from "../../webpress/sections";
 
-export const meta: MetaFunction = () => {
-  const title = `${SITE.name} — ${SITE.tagline}`;
-  return [
-    { title },
-    { name: "description", content: SITE.description },
-    { property: "og:type", content: "website" },
-    { property: "og:title", content: title },
-    { property: "og:description", content: SITE.description },
-    { name: "twitter:card", content: "summary" },
-  ];
-};
+export const meta: MetaFunction = () =>
+  pageMeta({
+    title: `${SITE.name} — ${SITE.tagline}`,
+    description: SITE.description,
+    path: "/",
+  });
 
 const FEATURES = [
   {

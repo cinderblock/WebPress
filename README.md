@@ -159,12 +159,16 @@ static HTML.
 bun install
 bun run dev          # dev server at http://localhost:9797
 bun run build        # assemble content + prerender all pages
-bun run preview      # preview the built static site
+bun run preview      # serve the build as Cloudflare does, at :4173
 ```
 
 Other scripts: `bun run typecheck`, `bun run fmt`, `bun run test`,
-`bun run test:unit`, `bun run lint:content`. Append `?light` to any URL in dev
-to force light mode.
+`bun run test:unit`, `bun run lint:content`, `bun run icons`. Append `?light`
+to any URL in dev to force light mode.
+
+Files are **LF on disk, even on Windows** with `core.autocrlf=true`: oxfmt
+enforces LF, so `.gitattributes` checks files out with LF (`eol=lf`), and a
+CRLF file fails `fmt:check` (`bun run fmt` converts it back).
 
 ### Consistency checks
 
@@ -190,23 +194,173 @@ like it was typeset.
 
 ## Deployment — Cloudflare Workers Static Assets
 
-The site deploys as an **assets-only Worker** (`wrangler.jsonc`): Cloudflare
-serves the prerendered `build/client` from its edge. Static-asset requests
-are free and unmetered on the free tier; custom domains are supported.
+The site is served by
+[Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/):
+an assets-only Worker (`wrangler.jsonc`, with no Worker script) serves
+`build/client` from Cloudflare's edge. Static-asset requests are free and
+unmetered. **Workers Builds** builds every push from git: `master` deploys to
+production, and every other branch gets its own
+[Preview](https://developers.cloudflare.com/workers/previews/) at
+`<branch>-webpress.<subdomain>.workers.dev` (marked `noindex`), which the
+editor links to as its live preview. The GitHub Actions workflow
+(`.github/workflows/ci.yml`) only checks the code (format, paths, characters,
+unit tests, types, Playwright, and build) and deploys nothing, so it needs no
+Cloudflare secrets.
 
-Deploys and **per-branch preview URLs** use Workers Builds (the Pages-style
-Git integration for Workers):
+`wrangler.jsonc` sets:
 
-1. Push this repo to GitHub/GitLab.
-2. Cloudflare dashboard → Workers & Pages → Create → **Import a repository**.
-3. Build command `bun run build`; deploy command `npx wrangler deploy`.
-   Production branch `master`.
-4. (Optional) set a `SITE_URL` build variable so `sitemap.xml`/`robots.txt`
-   use the deployed origin instead of `url` from `content/config/site.json`.
-5. Push to `master` → production; push a branch / open a PR → a preview URL.
+- `not_found_handling: "404-page"`: unknown paths get `404.html` with a 404
+  status (see [below](#unknown-paths-get-a-real-404)).
+- `html_handling: "auto-trailing-slash"`: pages are served at WordPress-style
+  URLs with a trailing slash (`/about/`), so migrated links resolve without a
+  redirect, and `/about` redirects to `/about/`. (ssg-base uses
+  `drop-trailing-slash`; WebPress keeps WordPress's URL shape.) Canonical links
+  (`pageMeta()` in `app/lib/site.ts`) use the same form.
+- `workers_dev: true`: production is also served on
+  `webpress.<subdomain>.workers.dev`, which the editor uses to find the live
+  site (`liveOrigin()` in `editor/web/app.tsx`).
+- `preview_urls: true` and `previews: {}`: branches get Previews with the same
+  settings as production. `wrangler preview` needs the block, even empty.
 
-`.github/workflows/ci.yml` runs format/typecheck/test/build on every push
-and PR (no Cloudflare secrets needed — Workers Builds does the deploying).
+A custom domain isn't in `wrangler.jsonc`: the
+[ops repo](https://github.com/cinderblock/ops) manages it.
+
+### Setting up a site
+
+1. Set `name` in `wrangler.jsonc` to the site's Worker name, and `url` in
+   `content/config/site.json` to its production origin.
+2. In the ops repo, give the domain a Worker in
+   `cloudflare/config/projects/<project>.yaml`, and apply it. Ops creates the
+   Worker and routes the domain to it; this repo deploys what it serves.
+
+   ```yaml
+   - domain: example.com
+     worker:
+       name: example-com
+       external: true
+       provision: true
+     www: redirect
+   ```
+
+3. Give the **Cloudflare Workers and Pages** GitHub app access to the repo:
+   open https://github.com/settings/installations, then **Configure** on
+   Cloudflare Workers and Pages, and pick **All repositories** or add the repo
+   under **Only select repositories**. Without it, nothing ever builds, and
+   nothing says why.
+4. Connect Workers Builds. Open
+   `https://dash.cloudflare.com/<account-id>/workers/services/view/<worker>/production/settings`,
+   then **Build**, then **Connect**:
+
+   | Setting                                        | Value                                                  |
+   | ---------------------------------------------- | ------------------------------------------------------ |
+   | Git account                                    | `cinderblock`                                          |
+   | Repository                                     | the site's repo                                        |
+   | Production branch                              | `master`                                               |
+   | Disable builds                                 | off                                                    |
+   | Build command                                  | `bun run build`                                        |
+   | Deploy command                                 | `bunx wrangler deploy`                                 |
+   | Previews Base tab: Builds for Preview branches | on                                                     |
+   | Previews Base tab: Preview command             | `bunx wrangler preview`                                |
+   | Advanced: Path (root directory)                | `/`                                                    |
+   | Advanced: API token (dropdown)                 | the account's existing Workers Builds token, or create |
+   | Advanced: Variables                            | none (or `SITE_URL`, below)                            |
+   | Advanced: Build caching                        | on                                                     |
+
+   Set the Previews Base settings before pushing any other branch: a branch's
+   Preview copies them when it first builds and keeps them. A `SITE_URL` build
+   variable makes `sitemap.xml` and `robots.txt` use that origin instead of
+   `url` from `content/config/site.json` (canonical links always use `url`).
+
+5. Push a commit to `master`. Connecting doesn't start a build; the next push
+   does.
+
+Deleting a branch on GitHub deletes its Preview. The editor is a separate
+Worker with its own setup; see [The editor](#the-editor).
+
+### Unknown paths get a real 404
+
+The kernel's catch-all route renders the not-found page for `/404`, which the
+build prerenders and moves to `build/client/404.html`. Workers static assets
+serves it with a 404 status for any path that isn't a page or a file. Without
+it, unknown paths would get a page and a 200, which search engines treat as a
+soft 404. `bun run build` ends with `scripts/check-build.ts`, which fails the
+build if `404.html` is missing or isn't the not-found page (it looks for
+`data-not-found`, on the not-found page's `<main>` in
+`app/routes/document.tsx`).
+
+### Headers and redirects
+
+`public/_headers` sets the response headers: security headers on every page,
+and a year-long `immutable` cache for `/assets/` (Vite names those files by
+content hash). Its `Content-Security-Policy` has no `script-src`, because
+React Router writes inline scripts into each page. `public/_redirects` maps
+old WordPress URLs (`/events/`, `/feed/`) to their replacements. Workers static
+assets reads both from the build output and serves neither.
+
+### Preview locally
+
+Serve the build as Cloudflare does, with `wrangler.jsonc`, `_headers`, and
+`_redirects`:
+
+```sh
+bun run build
+bun run preview
+```
+
+It listens on port 4173 (set in `wrangler.jsonc`) on every interface. The
+`hosting` Playwright project (`tests/hosting.spec.ts`) runs against it and
+checks the 404 status, the headers, trailing slashes, and the redirects. If the
+port fails with "Address already in use" on Windows, Hyper-V may have reserved
+it (check with `netsh int ipv4 show excludedportrange protocol=tcp`).
+
+`bun run deploy` builds and deploys by hand, with your own wrangler login.
+
+## Images in the theme
+
+Raster images the theme or a plugin's components show (photos, screenshots)
+live in `app/`, not `public/`, and are shown with `<Picture>`
+(`app/components/Picture.tsx`). Importing one with `?picture` makes the build
+convert it with [vite-imagetools](https://github.com/JonasKruckenberg/imagetools)
+and sharp:
+
+```tsx
+import { Picture } from "~/components/Picture";
+import screenshot from "~/images/screenshot.png?picture";
+
+<Picture src={screenshot} alt="The dashboard" />;
+```
+
+- **Formats**: AVIF, WebP, and a fallback (PNG for a PNG source, JPEG
+  otherwise), each at widths of 640, 960, 1280, 1920, and 2560 pixels, never
+  wider than the source. Files are named by content hash in `/assets/`, and
+  metadata (EXIF, GPS) is removed.
+- **Markup**: a `<picture>` with a `<source>` per format and an `<img>` with
+  the source's `width` and `height`, so the page doesn't shift as it loads.
+- **Loading**: lazy and async by default. Give the largest image above the fold
+  `priority` to load it right away at high priority (`fetchpriority="high"`).
+- **`sizes`**: defaults to the full viewport width, up to the image's own
+  width. Pass the width it's really shown at so phones don't fetch a desktop
+  file.
+- **Per image**: directives before `picture` override the preset, e.g.
+  `./logo.png?w=200;400&picture`. `picture` must come last in the query for
+  TypeScript to type it. The preset is in `vite.config.ts`.
+
+`bun run build` fails if a theme `<img>` has no `width` and `height`, or is a
+raster image that isn't a `<Picture>` of a `?picture` import (one in `public/`,
+say). SVGs can be plain `<img>`s, with `width` and `height`.
+
+**Content images are exempt.** Images in Markdown content render inside
+`.prose` and go through [Media](#media) instead (`webpress/media.ts` and
+`content/config/media.json`).
+
+## Icons and social card
+
+`public/favicon.svg` is the icon, and `assets/og.svg` is the 1200×630 card
+shown when a link is shared (`og:image`). After editing either, run
+`bun run icons` and commit the PNGs it writes (`public/favicon-32.png`,
+`public/apple-touch-icon.png`, `public/og.png`). Every route's `meta` uses
+`pageMeta()` from `app/lib/site.ts` for its title, description, canonical
+link, and social cards.
 
 ## The editor
 

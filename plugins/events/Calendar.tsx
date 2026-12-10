@@ -3,16 +3,15 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { dateParts, isUpcoming, longDate, time, tzAbbrev } from "~/lib/format";
 import { useNow } from "~/lib/useNow";
-import { SITE } from "~/lib/site";
+import { SITE, pageMeta } from "~/lib/site";
 import { upcomingEvents } from "./data";
 
-export const meta: MetaFunction = () => [
-  { title: `Calendar · ${SITE.name}` },
-  {
-    name: "description",
-    content: `Upcoming ${SITE.name} events.`,
-  },
-];
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: `Calendar · ${SITE.name}`,
+    description: `Upcoming ${SITE.name} events.`,
+    path: location.pathname,
+  });
 
 // Filter chips are derived from the categories actually present in the data
 // (most common first), plus the built-in All/Online filters — no site-specific

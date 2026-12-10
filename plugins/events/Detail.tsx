@@ -2,23 +2,19 @@ import type { MetaFunction } from "react-router";
 import { Link, useLocation } from "react-router";
 import { longDate, time, tzAbbrev } from "~/lib/format";
 import { Prose } from "~/components/Prose";
-import { SITE } from "~/lib/site";
+import { SITE, pageMeta } from "~/lib/site";
 import { getEvent } from "./data";
 
 export const meta: MetaFunction = ({ location }) => {
   const ev = getEvent(location.pathname);
-  const title = ev ? `${ev.title} · ${SITE.name}` : `Event · ${SITE.name}`;
-  return [
-    { title },
-    {
-      name: "description",
-      content: ev?.descriptionHtml
-        ? ev.descriptionHtml.replace(/<[^>]*>/g, "").slice(0, 160)
-        : `${SITE.name} event.`,
-    },
-    { property: "og:type", content: "event" },
-    { property: "og:title", content: ev?.title ?? "Event" },
-  ];
+  return pageMeta({
+    title: ev ? `${ev.title} · ${SITE.name}` : `Event · ${SITE.name}`,
+    description: ev?.descriptionHtml
+      ? ev.descriptionHtml.replace(/<[^>]*>/g, "").slice(0, 160)
+      : `${SITE.name} event.`,
+    path: ev?.path,
+    type: "event",
+  });
 };
 
 function locationLabel(ev: NonNullable<ReturnType<typeof getEvent>>): string {

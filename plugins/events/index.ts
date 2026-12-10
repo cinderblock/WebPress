@@ -82,20 +82,18 @@ export function events(options: EventsOptions = {}): WebPressPlugin {
           const upcoming = upcomingOf(records, ctx.today);
           return {
             "events-full.json": upcoming,
-            "events-upcoming.json": upcoming.map(
-              (e): EventSlim => ({
-                id: e.id,
-                path: e.path,
-                title: e.title,
-                start: e.start,
-                end: e.end,
-                allDay: e.allDay,
-                isVirtual: e.isVirtual,
-                venue: e.venue?.name ?? null,
-                categories: e.categories,
-                excerpt: ctx.excerpt(e.descriptionHtml, 280),
-              }),
-            ),
+            "events-upcoming.json": upcoming.map((e): EventSlim => ({
+              id: e.id,
+              path: e.path,
+              title: e.title,
+              start: e.start,
+              end: e.end,
+              allDay: e.allDay,
+              isVirtual: e.isVirtual,
+              venue: e.venue?.name ?? null,
+              categories: e.categories,
+              excerpt: ctx.excerpt(e.descriptionHtml, 280),
+            })),
           };
         },
 

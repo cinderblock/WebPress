@@ -1,15 +1,30 @@
 {
-  // Cloudflare Workers Static Assets config.
-  // This is an assets-only Worker (no server code): Cloudflare serves the
-  // prerendered files in build/client from its edge. A Worker script can be
-  // added later (e.g. a D1-backed events API) without changing hosting.
   "$schema": "node_modules/wrangler/config-schema.json",
+  // A static site on Workers static assets: no Worker script (no "main"), so
+  // every request is an asset request. A Worker script can be added later
+  // (e.g. a D1-backed events API) without changing hosting.
   "name": "webpress",
-  "compatibility_date": "2026-07-01",
+  "compatibility_date": "2026-12-09",
   "assets": {
+    // The prerendered site (react-router.config.ts).
     "directory": "./build/client",
-    // Unknown paths fall back to the SPA shell so client-side routing can
-    // render the right page or our 404 (all real routes are prerendered).
-    "not_found_handling": "single-page-application",
+    // Unknown paths get build/client/404.html with a 404 status.
+    "not_found_handling": "404-page",
+    // WordPress URLs end in a slash (/about/, /2026/07/24/hello/), and
+    // migrated links must keep resolving without a redirect: about/index.html
+    // is served at /about/, and /about redirects there. (ssg-base uses
+    // drop-trailing-slash; WebPress keeps WordPress's URL shape.)
+    "html_handling": "auto-trailing-slash",
   },
+  // Production is on workers.dev: the editor derives the live site's origin
+  // from it (editor/web/app.tsx, liveOrigin) and WebPress has no custom domain
+  // yet. A custom domain is managed in the ops repo, not here. Branches get
+  // workers.dev Preview URLs, which the editor links to as its live preview.
+  "workers_dev": true,
+  "preview_urls": true,
+  // Settings for `wrangler preview` (Workers Builds' preview branches). Empty:
+  // previews serve the same assets as production.
+  "previews": {},
+  // `bun run preview`. Wrangler's default port, 8787, is often taken.
+  "dev": { "ip": "0.0.0.0", "port": 4173 },
 }

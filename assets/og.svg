@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <!-- The social card (og:image). Edit it, then run `bun run icons`.
+       Name and tagline match content/config/site.json; colours match the
+       dark theme in app/styles/global.css. -->
+  <style>
+    @font-face {
+      font-family: "Inter Variable";
+      font-weight: 100 900;
+      src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+    }
+    text { font-family: "Inter Variable", sans-serif; }
+  </style>
+  <rect width="1200" height="630" fill="#121218"/>
+  <image href="../public/favicon.svg" x="96" y="96" width="128" height="128"/>
+  <text x="96" y="400" font-size="104" font-weight="700" letter-spacing="-2" fill="#ececf4">WebPress</text>
+  <text x="96" y="476" font-size="40" fill="#9d9eae">Publish like it&#8217;s static.</text>
+</svg>

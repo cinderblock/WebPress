@@ -47,18 +47,16 @@ export function blog(options: BlogOptions = {}): WebPressPlugin {
 
         output: (records: Post[]) => ({
           "posts.json": records,
-          "posts-index.json": records.map(
-            (p): PostIndex => ({
-              id: p.id,
-              slug: p.slug,
-              path: p.path,
-              title: p.title,
-              date: p.date,
-              excerpt: p.excerpt,
-              categories: p.categories,
-              featuredImage: p.featuredImage,
-            }),
-          ),
+          "posts-index.json": records.map((p): PostIndex => ({
+            id: p.id,
+            slug: p.slug,
+            path: p.path,
+            title: p.title,
+            date: p.date,
+            excerpt: p.excerpt,
+            categories: p.categories,
+            featuredImage: p.featuredImage,
+          })),
         }),
 
         paths: (records: Post[]) =>

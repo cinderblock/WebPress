@@ -25,6 +25,36 @@ test.describe("Home Page", () => {
       page.getByRole("link", { name: "Calendar" }).first(),
     ).toBeVisible();
   });
+
+  test("has a canonical link and social cards", async ({ page }) => {
+    // url in content/config/site.json.
+    const origin = "https://webpress.example.com";
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      `${origin}/`,
+    );
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      "content",
+      `${origin}/og.png`,
+    );
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      "content",
+      "summary_large_image",
+    );
+  });
+
+  test("serves its icons and social card", async ({ page, request }) => {
+    const hrefs = await page
+      .locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+      .evaluateAll((links) => links.map((l) => l.getAttribute("href")!));
+    expect(hrefs).toHaveLength(3);
+    // og:image is absolute (production URL), so check its path here.
+    for (const href of [...hrefs, "/og.png"]) {
+      const response = await request.get(href);
+      expect(response.status(), href).toBe(200);
+      expect(response.headers()["content-type"], href).toMatch(/^image\//);
+    }
+  });
 });
 
 test.describe("Content routes", () => {
@@ -32,6 +62,10 @@ test.describe("Content routes", () => {
     await page.goto("/about/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.locator(".prose")).toContainText("WebPress");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      "https://webpress.example.com/about/",
+    );
   });
 
   test("calendar lists events and can filter", async ({ page }) => {
