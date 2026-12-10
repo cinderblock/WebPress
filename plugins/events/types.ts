@@ -7,7 +7,8 @@ export interface Venue {
 }
 
 export interface EventFull {
-  id: number;
+  /** The WordPress post id; "<id>-<date>" for an instance of a series. */
+  id: number | string;
   path: string;
   title: string;
   start: string;
@@ -27,7 +28,7 @@ export interface EventFull {
 
 /** Slim shape for the calendar and landing pages — no description HTML. */
 export interface EventSlim {
-  id: number;
+  id: number | string;
   path: string;
   title: string;
   start: string;

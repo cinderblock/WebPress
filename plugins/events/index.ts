@@ -48,7 +48,7 @@ export function events(options: EventsOptions = {}): WebPressPlugin {
           return expandSeries(data, ctx.today, horizon).map((d) => {
             const v = d.venue as Partial<Venue> | undefined;
             return {
-              id: d.id as number,
+              id: d.id as number | string,
               path: d.path as string,
               title: d.title as string,
               start: d.start as string,
