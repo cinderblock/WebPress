@@ -16,9 +16,10 @@
     // drop-trailing-slash; WebPress keeps WordPress's URL shape.)
     "html_handling": "auto-trailing-slash",
   },
-  // Production is on workers.dev: the editor derives the live site's origin
-  // from it (editor/web/app.tsx, liveOrigin) and WebPress has no custom domain
-  // yet. A custom domain is managed in the ops repo, not here. Branches get
+  // workers.dev stays on: the editor derives the live site's origin from it
+  // (editor/web/app.tsx, liveOrigin). The custom domain,
+  // webpress.example.com (site.json's url), is managed in the ops repo, not
+  // here. Branches get
   // workers.dev Preview URLs, which the editor links to as its live preview.
   "workers_dev": true,
   "preview_urls": true,
