@@ -1,7 +1,7 @@
 ---
 id: 1001
 slug: about
-path: /about/
+path: /about
 title: About WebPress
 modified: '2026-07-24T12:00:00'
 order: 1
@@ -17,7 +17,7 @@ WebPress is a WordPress replacement for sites that are *essentially static* — 
 
 **Previews per branch.** Every branch deploys to its own preview URL, so any change — content or code — can be seen live before it lands.
 
-**A WYSIWYG editor for everyone else.** Not everyone on a team wants to learn git, and they shouldn't have to. WebPress ships an in-browser editor that lets non-technical collaborators edit pages visually; behind the scenes their changes become commits on a draft branch, get a live preview, and arrive as a pull request for review. See [Editing](/docs/editing/) for the full spectrum.
+**A WYSIWYG editor for everyone else.** Not everyone on a team wants to learn git, and they shouldn't have to. WebPress ships an in-browser editor that lets non-technical collaborators edit pages visually; behind the scenes their changes become commits on a draft branch, get a live preview, and arrive as a pull request for review. See [Editing](/docs/editing) for the full spectrum.
 
 **Escape hatch included.** If you are leaving WordPress, the migration tool pulls your existing pages, posts, and events (including The Events Calendar) through the public REST API and converts them to Markdown files. Old URLs keep working.
 
@@ -25,4 +25,4 @@ WebPress is a WordPress replacement for sites that are *essentially static* — 
 
 WebPress is not an app framework. If your site is truly dynamic — per-user dashboards, live data on every request — server-side rendering per request is the right tool and you should use one built for that. WebPress bets the other way: for sites that are mostly read and rarely written, static-first is simpler, faster, cheaper, and harder to break.
 
-Ready to try it? Start with [Getting Started](/docs/getting-started/).
+Ready to try it? Start with [Getting Started](/docs/getting-started).

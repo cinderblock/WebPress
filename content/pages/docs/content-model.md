@@ -1,7 +1,7 @@
 ---
 id: 1003
 slug: content-model
-path: /docs/content-model/
+path: /docs/content-model
 title: Content Model
 modified: '2026-07-24T12:00:00'
 order: 2
@@ -22,7 +22,7 @@ New content is a new file, so two people adding content never touch the same fil
 
 ## Frontmatter by type
 
-**Pages** need `id`, `slug`, `path`, and `title`; optional `modified`, `parent`, `order`, and `featuredImage`. The `path` is the page's URL (with trailing slash), e.g. `/about/`.
+**Pages** need `id`, `slug`, `path`, and `title`; optional `modified`, `parent`, `order`, and `featuredImage`. The `path` is the page's URL, without a trailing slash, e.g. `/about` (a WordPress-style `/about/` is accepted and served as `/about`).
 
 **Posts** need `id`, `slug`, `path`, `title`, and `date`; optional `modified`, `excerpt` (auto-derived from the body if omitted), `categories`, `tags`, and `featuredImage`.
 
@@ -42,7 +42,7 @@ repeats:
   until: '2027-01-01'  # optional series end (inclusive)
 ```
 
-The `start` date is the series anchor (its weekday and time-of-day carry to every instance). At build time the series expands into dated instances over a rolling 180-day window; the scheduled daily rebuild keeps the window moving. Each instance gets the series path plus its date, e.g. `/event/community-call/2026-07-29/`.
+The `start` date is the series anchor (its weekday and time-of-day carry to every instance). At build time the series expands into dated instances over a rolling 180-day window; the scheduled daily rebuild keeps the window moving. Each instance gets the series path plus its date, e.g. `/event/community-call/2026-07-29`.
 
 ## Generated artifacts
 

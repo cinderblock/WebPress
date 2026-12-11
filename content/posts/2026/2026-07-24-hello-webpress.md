@@ -1,7 +1,7 @@
 ---
 id: 2001
 slug: hello-webpress
-path: /2026/07/24/hello-webpress/
+path: /2026/07/24/hello-webpress
 title: 'Hello, WebPress'
 date: '2026-07-24T09:00:00'
 modified: '2026-07-24T09:00:00'
@@ -28,4 +28,4 @@ WebPress bets the other way:
 
 This site is itself a WebPress site: these docs, this post, and the events on the [calendar](/calendar) are Markdown files in the repository, and the page you are reading was prerendered from them.
 
-To try it, start with [Getting Started](/docs/getting-started/) — and join the weekly community call on the [calendar](/calendar) if you want to talk to the maintainers.
+To try it, start with [Getting Started](/docs/getting-started) — and join the weekly community call on the [calendar](/calendar) if you want to talk to the maintainers.

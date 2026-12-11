@@ -1,7 +1,7 @@
 ---
 id: 3002
 slug: webpress-launch
-path: /event/webpress-launch/
+path: /event/webpress-launch
 title: WebPress 1.0 Launch Party
 start: '2026-08-15 17:00:00'
 end: '2026-08-15 20:00:00'
@@ -30,4 +30,4 @@ On the agenda:
 
 No RSVP needed. The venue is wheelchair accessible; the nearest transit stop is a block away.
 
-*This one-off event is the counterpart to the recurring [community call](/event/community-call/): a plain event file with a fixed `start` and `end` and no `repeats:` block.*
+*This one-off event is the counterpart to the recurring [community call](/event/community-call): a plain event file with a fixed `start` and `end` and no `repeats:` block.*

@@ -44,6 +44,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import matter from "gray-matter";
 import { fixText } from "./check-chars";
+import { canonicalPath } from "../webpress/paths";
 import { htmlToMarkdown, looksLikeHtml } from "./html-to-md";
 
 const args = process.argv.slice(2);
@@ -141,12 +142,12 @@ function decodeEntities(s: string): string {
     .replace(/&nbsp;/g, " ");
 }
 
-/** Live URL -> site-relative path, e.g. "/about/". */
+/** Live URL -> site-relative path, e.g. "/about" (see webpress/paths.ts). */
 function pathOf(link: string): string {
   try {
-    return new URL(link).pathname;
+    return canonicalPath(new URL(link).pathname);
   } catch {
-    return link;
+    return canonicalPath(link);
   }
 }
 
@@ -256,7 +257,7 @@ function excerptOf(item: WpItem): string {
   return stripHtml(decodeEntities(item.excerpt.rendered));
 }
 
-/** "/about/" -> "about", "/" -> "index", "/a/b/" -> "a/b" */
+/** "/about" -> "about", "/" -> "index", "/a/b" -> "a/b" */
 function pageFileKey(path: string): string {
   const trimmed = path.replace(/^\/+|\/+$/g, "");
   return trimmed === "" ? "index" : trimmed;
@@ -356,7 +357,7 @@ async function fetchEvents() {
   return all;
 }
 
-/** "/event/foo/2026-07-20/" -> "foo-2026-07-20" (unique per instance). */
+/** "/event/foo/2026-07-20" -> "foo-2026-07-20" (unique per instance). */
 function eventFileKey(path: string): string {
   return path
     .replace(/^\/event\//, "")

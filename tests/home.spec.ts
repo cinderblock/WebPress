@@ -59,12 +59,12 @@ test.describe("Home Page", () => {
 
 test.describe("Content routes", () => {
   test("renders a content page", async ({ page }) => {
-    await page.goto("/about/");
+    await page.goto("/about");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.locator(".prose")).toContainText("WebPress");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       "href",
-      "https://webpress.example.com/about/",
+      "https://webpress.example.com/about",
     );
   });
 

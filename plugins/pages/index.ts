@@ -6,6 +6,7 @@
  * kernel's catch-all route.
  */
 
+import { canonicalPath } from "../../webpress/paths";
 import type { WebPressPlugin } from "../../webpress/types";
 import type { Page } from "./types";
 
@@ -14,10 +15,8 @@ export interface PagesOptions {
   exclude?: string[];
 }
 
-const normalize = (p: string) => (p === "/" ? p : p.replace(/\/$/, ""));
-
 export function pages(options: PagesOptions = {}): WebPressPlugin {
-  const excluded = new Set((options.exclude ?? []).map(normalize));
+  const excluded = new Set((options.exclude ?? []).map(canonicalPath));
 
   return {
     name: "pages",
@@ -46,7 +45,7 @@ export function pages(options: PagesOptions = {}): WebPressPlugin {
 
         paths: (records: Page[]) =>
           records
-            .filter((p) => !excluded.has(normalize(p.path)))
+            .filter((p) => !excluded.has(p.path))
             .map((p) => ({
               path: p.path,
               lastmod: p.modified?.slice(0, 10) || undefined,

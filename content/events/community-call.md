@@ -1,7 +1,7 @@
 ---
 id: 3001
 slug: community-call
-path: /event/community-call/
+path: /event/community-call
 title: WebPress Community Call
 start: '2026-07-29 18:00:00'
 end: '2026-07-29 19:00:00'
@@ -21,4 +21,4 @@ A weekly video call for users and contributors: bring questions about setting up
 
 New folks are always welcome — no preparation needed. If you have a site to show or a problem to debug, we do those live.
 
-This event is also a demo of WebPress recurring events: it is a single Markdown file with a `repeats:` block, expanded into dated instances at build time. See [Content Model](/docs/content-model/) for how that works.
+This event is also a demo of WebPress recurring events: it is a single Markdown file with a `repeats:` block, expanded into dated instances at build time. See [Content Model](/docs/content-model) for how that works.

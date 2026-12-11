@@ -10,17 +10,15 @@
     "directory": "./build/client",
     // Unknown paths get build/client/404.html with a 404 status.
     "not_found_handling": "404-page",
-    // WordPress URLs end in a slash (/about/, /2026/07/24/hello/), and
-    // migrated links must keep resolving without a redirect: about/index.html
-    // is served at /about/, and /about redirects there. (ssg-base uses
-    // drop-trailing-slash; WebPress keeps WordPress's URL shape.)
-    "html_handling": "auto-trailing-slash",
+    // about/index.html is served at /about. WordPress's /about/ redirects
+    // there, so migrated links keep working (webpress/paths.ts).
+    "html_handling": "drop-trailing-slash",
   },
   // workers.dev stays on: the editor derives the live site's origin from it
   // (editor/web/app.tsx, liveOrigin). The custom domain,
   // webpress.example.com (site.json's url), is managed in the ops repo, not
-  // here. Branches get
-  // workers.dev Preview URLs, which the editor links to as its live preview.
+  // here. Branches get workers.dev Preview URLs, which the editor links to as
+  // its live preview.
   "workers_dev": true,
   "preview_urls": true,
   // Settings for `wrangler preview` (Workers Builds' preview branches). Empty:

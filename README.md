@@ -211,11 +211,12 @@ Cloudflare secrets.
 
 - `not_found_handling: "404-page"`: unknown paths get `404.html` with a 404
   status (see [below](#unknown-paths-get-a-real-404)).
-- `html_handling: "auto-trailing-slash"`: pages are served at WordPress-style
-  URLs with a trailing slash (`/about/`), so migrated links resolve without a
-  redirect, and `/about` redirects to `/about/`. (ssg-base uses
-  `drop-trailing-slash`; WebPress keeps WordPress's URL shape.) Canonical links
-  (`pageMeta()` in `app/lib/site.ts`) use the same form.
+- `html_handling: "drop-trailing-slash"`: pages are served without a trailing
+  slash (`/about`), and WordPress's `/about/` redirects there, so migrated
+  links keep working. The build drops the slash from frontmatter `path`s and
+  from internal links in content (`webpress/paths.ts`), so either form works
+  in a content file. Canonical links (`pageMeta()` in `app/lib/site.ts`) use
+  the same form.
 - `workers_dev: true`: production is also served on
   `webpress.<subdomain>.workers.dev`, which the editor uses to find the live
   site (`liveOrigin()` in `editor/web/app.tsx`).

@@ -111,7 +111,7 @@ export function expandSeries(
     ...data,
     repeats: undefined,
     id: `${data.id}-${date}`,
-    path: `${basePath}/${date}/`,
+    path: `${basePath}/${date}`,
     start: date + timeOf(start),
     end: end ? date + timeOf(end) : undefined,
   }));

@@ -8,14 +8,13 @@
 
 import eventsFullData from "../../content/generated/events-full.json";
 import eventsUpcomingData from "../../content/generated/events-upcoming.json";
+import { canonicalPath } from "../../webpress/paths";
 import type { EventFull, EventSlim } from "./types";
 
 export const upcomingEvents = eventsUpcomingData as EventSlim[];
 export const eventsFull = eventsFullData as EventFull[];
 
-const normalize = (p: string) => (p.endsWith("/") ? p : p + "/");
-
 export function getEvent(pathname: string): EventFull | undefined {
-  const want = normalize(pathname);
-  return eventsFull.find((e) => normalize(e.path) === want);
+  const want = canonicalPath(pathname);
+  return eventsFull.find((e) => e.path === want);
 }

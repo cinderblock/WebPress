@@ -1,7 +1,7 @@
 ---
 id: 1002
 slug: getting-started
-path: /docs/getting-started/
+path: /docs/getting-started
 title: Getting Started
 modified: '2026-07-24T12:00:00'
 order: 1
@@ -19,7 +19,7 @@ bun install
 bun run dev
 ```
 
-This assembles the content (Markdown → JSON, see [Content Model](/docs/content-model/)) and starts the dev server with hot reload. Edit a file under `content/` or `app/` and the browser updates.
+This assembles the content (Markdown → JSON, see [Content Model](/docs/content-model)) and starts the dev server with hot reload. Edit a file under `content/` or `app/` and the browser updates.
 
 Useful scripts:
 
@@ -45,7 +45,7 @@ WebPress targets Cloudflare Workers (static assets + prerendered routes) and fit
 bun run deploy
 ```
 
-Pushing a branch deploys a per-branch preview, so every pull request — content or code — can be reviewed against a live URL before merging. A scheduled daily rebuild keeps time-based content fresh (for example, the rolling window of upcoming [recurring events](/docs/content-model/)).
+Pushing a branch deploys a per-branch preview, so every pull request — content or code — can be reviewed against a live URL before merging. A scheduled daily rebuild keeps time-based content fresh (for example, the rolling window of upcoming [recurring events](/docs/content-model)).
 
 ## Migrating from WordPress
 

@@ -23,6 +23,7 @@
 import { XMLParser } from "fast-xml-parser";
 import matter from "gray-matter";
 import { fixText } from "./check-chars";
+import { canonicalPath } from "../webpress/paths";
 import { htmlToMarkdown, looksLikeHtml } from "./html-to-md";
 
 export interface WxrItem {
@@ -174,7 +175,8 @@ function slugOf(item: WxrItem): string {
 }
 
 /**
- * Live URL -> site-relative path, e.g. "/about/".
+ * Live URL -> site-relative path, e.g. "/about" (WordPress's trailing slash
+ * dropped; see webpress/paths.ts).
  *
  * Unpublished items have no permalink yet: WordPress emits `?p=123` or the
  * bare site root for them, so taking the pathname would collapse all of them
@@ -184,14 +186,14 @@ function slugOf(item: WxrItem): string {
 function pathOf(link: string, slug: string): string {
   try {
     const url = new URL(link);
-    if (url.search || url.pathname === "/") return `/${slug}/`;
-    return url.pathname;
+    if (url.search || url.pathname === "/") return `/${slug}`;
+    return canonicalPath(url.pathname);
   } catch {
-    return `/${slug}/`;
+    return `/${slug}`;
   }
 }
 
-/** "/about/" -> "about", "/" -> "index", "/a/b/" -> "a/b" */
+/** "/about" -> "about", "/" -> "index", "/a/b" -> "a/b" */
 function pageFileKey(path: string): string {
   const trimmed = path.replace(/^\/+|\/+$/g, "");
   return trimmed === "" ? "index" : trimmed;

@@ -7,6 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import matter from "gray-matter";
 import type { Renderer } from "./markdown";
+import { canonicalPath } from "./paths";
 import type { RawDoc } from "./types";
 
 export const CONTENT_DIR = join(import.meta.dirname, "..", "content");
@@ -29,9 +30,12 @@ export async function readDocs(
   return Promise.all(
     files.map(async (file) => {
       const parsed = matter(await readFile(join(root, file), "utf8"));
+      const data = parsed.data as Record<string, unknown>;
+      // One place for every collection: "/about/" in a file means "/about".
+      if (typeof data.path === "string") data.path = canonicalPath(data.path);
       return {
         file,
-        data: parsed.data as Record<string, unknown>,
+        data,
         html: await render(parsed.content.trim()),
       };
     }),

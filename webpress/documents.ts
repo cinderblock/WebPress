@@ -8,6 +8,7 @@
  */
 
 import type { ComponentType } from "react";
+import { canonicalPath } from "./paths";
 
 export interface DocumentRecord {
   path: string;
@@ -31,16 +32,14 @@ export interface ResolvedDocument {
   doc: DocumentRecord;
 }
 
-const normalize = (p: string) => (p.endsWith("/") ? p : p + "/");
-
 /** First source claiming this pathname wins (config order). */
 export function resolveDocument(
   sources: DocumentSourceEntry[],
   pathname: string,
 ): ResolvedDocument | undefined {
-  const want = normalize(pathname);
+  const want = canonicalPath(pathname);
   for (const source of sources) {
-    const doc = source.records.find((r) => normalize(r.path) === want);
+    const doc = source.records.find((r) => r.path === want);
     if (doc) return { source, doc };
   }
   return undefined;

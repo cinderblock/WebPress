@@ -209,7 +209,7 @@ describe("wxrToFiles", () => {
     const post = at("content/posts/2026/2026-07-24-hello-world.md");
     expect(post).toBeDefined();
     expect(post!.content).toContain("title: Hello World");
-    expect(post!.content).toContain("path: /2026/07/24/hello-world/");
+    expect(post!.content).toContain("path: /2026/07/24/hello-world\n");
   });
 
   test("mirrors the page URL", () => {

@@ -57,10 +57,10 @@ export default function Home() {
           </h1>
           <p className="lead">{SITE.description}</p>
           <div className="hero__actions">
-            <Link className="btn btn-primary" to="/docs/getting-started/">
+            <Link className="btn btn-primary" to="/docs/getting-started">
               Get started
             </Link>
-            <Link className="btn btn-outline" to="/about/">
+            <Link className="btn btn-outline" to="/about">
               Why WebPress?
             </Link>
           </div>

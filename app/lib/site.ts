@@ -11,6 +11,7 @@ import type { MetaDescriptor } from "react-router";
 import siteData from "../../content/config/site.json";
 import socialsData from "../../content/config/socials.json";
 import navData from "../../content/config/navigation.json";
+import { canonicalPath } from "../../webpress/paths";
 
 export interface SiteInfo {
   name: string;
@@ -65,12 +66,9 @@ export function pageMeta({
   type?: string;
 }): MetaDescriptor[] {
   const origin = SITE.url.replace(/\/$/, "");
-  // Every prerendered page is <path>/index.html, which Cloudflare serves at
-  // <path>/ ("html_handling" in wrangler.jsonc), so that is the canonical URL.
-  const url =
-    path === undefined
-      ? undefined
-      : `${origin}${path.endsWith("/") ? path : `${path}/`}`;
+  // Pages are served without a trailing slash ("html_handling" in
+  // wrangler.jsonc); the home page is the origin plus "/".
+  const url = path === undefined ? undefined : origin + canonicalPath(path);
   const image = `${origin}/og.png`;
   return [
     { title },

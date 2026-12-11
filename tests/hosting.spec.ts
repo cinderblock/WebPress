@@ -25,14 +25,12 @@ test("answers an unknown path with the not-found page and a 404", async ({
   }
 });
 
-test("keeps WordPress's trailing-slash URLs", async ({ request }) => {
-  expect((await request.get("/about/", { maxRedirects: 0 })).status()).toBe(
-    200,
-  );
-  const response = await request.get("/about", { maxRedirects: 0 });
+test("redirects WordPress's trailing-slash URLs", async ({ request }) => {
+  expect((await request.get("/about", { maxRedirects: 0 })).status()).toBe(200);
+  const response = await request.get("/about/", { maxRedirects: 0 });
   expect(response.status()).toBe(307);
   expect(new URL(response.headers()["location"]!, "http://x").pathname).toBe(
-    "/about/",
+    "/about",
   );
 });
 
@@ -67,7 +65,9 @@ test("revalidates assets, so a missing one's 404 isn't kept", async ({
   expect(missing.headers()["cache-control"]).toContain("max-age=0");
 });
 
-test("redirects /index.html to /", async ({ request }) => {
+test("redirects to URLs without .html or a trailing slash", async ({
+  request,
+}) => {
   const response = await request.get("/index.html", { maxRedirects: 0 });
   expect(response.status()).toBe(307);
   expect(new URL(response.headers()["location"]!, "http://x").pathname).toBe(
