@@ -1,0 +1,9 @@
+{
+  "editable": [
+    "content/pages/**/*.md",
+    "content/posts/**/*.md",
+    "content/events/**/*.md",
+    "content/config/*.json"
+  ],
+  "routes": ["/blog", "/calendar"]
+}

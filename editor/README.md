@@ -1,101 +1,132 @@
-# webpress-edit — the in-browser editor
+# The WebPress editor
 
-A **separate** Cloudflare Worker from the production `webpress` site (which
-stays pure static). It lets site editors — signed in via **Cloudflare Access**,
-no git account needed — edit content in the browser. Git stays the single
-source of truth.
+Edit a WebPress site in the browser, with no git and no GitHub account. It's a
+Cloudflare Worker of its own, separate from the site's. The site stays static, and
+its git repository stays the only place its content lives.
 
-## How editing works
+## What it does
 
-- Content bodies are **real Markdown**; the WYSIWYG edits structure, not raw
-  `<p>` soup. Embeds Markdown can't express (scripts, iframes, styled divs)
-  survive as raw HTML blocks.
-- Each editor gets **one draft workspace branch per base** —
-  `draft/<who>/<base>` — so single- AND multi-file edits accumulate together.
-  Every save is a commit authored as the editor (bot credential signs it).
-- The draft branch's **Workers Build is the live preview** (link in the draft
-  bar and after each save).
-- **Publish opens a PR** from the draft into its base; review + merge happen on
-  GitHub, so nothing lands on `master` unreviewed. **Discard** deletes the
-  draft branch. The App needs "Pull requests: Read & write" for publish.
-- **+ branch** creates real branches (e.g. `theme/…`) to edit against.
+- **Rich text or Markdown** for pages, posts, and events, and plain text for the
+  JSON in `content/config/`. A file you didn't change is never rewritten.
+- **Your own draft.** Saving commits to `draft/<you>/<branch>`, in your name, and
+  Workers Builds gives that branch a preview of the whole site. Any number of
+  files can go in one draft. An older draft takes in what has been published
+  since each time you save to it.
+- **Send for review** opens a pull request from the draft. **Discard draft**
+  deletes it.
+- **New** pages, posts, and events, with the address shown before anything is
+  created.
+- **Events that repeat**, without writing a rule: pick the days, skip a date, add
+  an extra one, and see which dates are next.
+- **Change address** moves a file and redirects its old address in
+  `public/_redirects`, in one commit.
+- **Checks on every save**: the site's own style rules
+  (`content/config/style-rules.json`), and links to pages that don't exist.
+- **All branches**, each with its preview, for trying out something bigger.
+- **Links into the editor**: `?url=/about` opens the file behind a page, and
+  `?path=content/pages/about.md` opens a file.
 
-## UI
+If two people change one file, whoever saves second is told, and can keep their
+version on a new branch.
 
-Vite-built SPA (`web/`) served by the Worker's Static Assets binding (Worker
-keeps `/api/*`): grouped file browser (sections + year buckets, draft-edit
-dots), prominent title + typed metadata widgets (toggles, date pickers, comma
-lists; legacy `id`/`slug`/`path` collapsed under _advanced_), two lossless
-body-editing modes (Milkdown WYSIWYG ↔ Monaco Markdown, lazy-loaded), and full
-system dark mode.
+## What a site needs
 
-## API
+- WebPress's content layout (see
+  [Content pipeline](../README.md#content-pipeline)).
+- Workers Builds, with previews on for branches (see
+  [Deployment](../README.md#deployment--cloudflare-workers-static-assets)).
+- `webpress.editor.json` at the root of the repository, on the branch that's live:
 
-`/api/me` · `/api/health` · `/api/branches` · `/api/list?base=` ·
-`/api/item?path=&base=` (serves the drafted version when one exists) ·
-`/api/status?base=` (changed files + open PR) · `POST /api/save` ·
-`POST /api/publish` · `POST /api/discard` · `POST /api/branch`
+  ```json
+  {
+    "editable": ["content/pages/**/*.md", "content/config/*.json"],
+    "routes": ["/blog", "/calendar"]
+  }
+  ```
 
-## Layout
+  `editable` lists what the editor may change: `*` matches within a folder, and
+  `**` matches any depth. Whatever it says, the editor only ever changes `.md` and
+  `.json` files, and never this file or one in a folder starting with a dot.
+  `routes` lists addresses that come from code, so links to them pass the check.
 
+## Set it up
+
+```sh
+bun run setup
 ```
-editor/
-  wrangler.jsonc        # webpress-edit Worker config (nodejs_compat; assets binding)
-  vite.config.ts        # builds web/ → dist/
-  tsconfig.json         # SPA + Worker types
-  src/index.ts          # Worker entry — owns /api/* (assets serve the SPA)
-  src/git/github.ts     # GitHub App auth + REST/GraphQL (read/write/branch/commit/compare/PR/titles)
-  src/content/
-    serialize.ts        # parse/serialize .md + slug/branch helpers (host-agnostic)
-  web/                  # the editor SPA (React)
-    app.tsx             # shell: base picker, draft bar, publish/discard, save
-    filelist.tsx        # grouped content browser
-    frontmatter.tsx     # typed metadata form (touched-fields-only round-trip)
-    editors/            # wysiwyg.tsx (Milkdown), raw.tsx (Monaco), monaco-setup.ts
-    api.ts, main.tsx, index.html, styles.css
-  dist/                 # Vite build output (git-ignored)
-```
+
+It's safe to run again: it picks up at the first step that isn't done. It walks
+through:
+
+1. **The site**: its repository, the branch that's live, and the Worker that
+   serves it.
+2. **A GitHub App** that commits, with read and write access to Contents and Pull
+   requests, installed on that one repository.
+3. **Cloudflare Access**, which decides who can sign in.
+4. **The Worker**, and the App's private key as its one secret. Everything else is
+   in `vars` in `wrangler.jsonc`.
+
+`/health` answers 200 once nothing is missing, and names what is until then.
+
+In the repository's settings on GitHub, turn on **Automatically delete head
+branches**, so that a merged draft doesn't linger.
+
+If the editor has a domain of its own, turn off its workers.dev address, and set
+`WORKERS_SUBDOMAIN` so it can still find previews.
 
 ## Security
 
-Editor requests are authenticated by **verifying the Cloudflare Access JWT**
-(`Cf-Access-Jwt-Assertion`) against the team's JWKS, pinning the application
-`aud` — set `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` (via `setup:editor`) on
-any internet-exposed deploy. Without them the Worker falls back to trusting the
-injected email header, which is only safe for local `wrangler dev`. Because the
-JWT can't be forged, verification holds even if the Worker is reachable off its
-Access-gated hostname — but you should still disable its `*.workers.dev` route
-so there's no un-gated path. Writes are scoped to
-`content/{pages,posts,events,config}/**.md` server-side (`isEditablePath`), so
-an editor can't commit build config, workflows, or scripts to a draft branch
-that a preview build would execute.
+- **Sign-in.** Every request has to carry a Cloudflare Access token, and the
+  editor checks its signature, its issuer, and that it was made for this
+  application. Until `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` are set, it
+  refuses everyone. `REQUIRE_ACCESS=false` turns that off, for running the editor
+  on your own computer, and a red banner says so.
+- **What it can write.** A draft gets built, so someone who could change code could
+  run it in the build. `editable` is always read from the live branch, never from
+  a draft, so nobody can add to it by editing it.
+- **What the App can do.** Each request to GitHub uses a token for the one
+  repository, limited to its contents and pull requests.
+- **Other sites** can't make changes with your sign-in: changes have to be sent as
+  JSON, which a browser won't do across sites without permission.
 
-## Next
+## How it's put together
 
-New-file creation, structured event fields, config (.json) editing, GitLab
-adapter (the `GIT_HOST` seam is already there).
+| Where             | What                                                                    |
+| ----------------- | ----------------------------------------------------------------------- |
+| `src/index.ts`    | The Worker: who you are, which site, then the action                    |
+| `src/api.ts`      | Every action: list, open, save, create, rename, publish, and so on      |
+| `src/sites.ts`    | Which sites there are, and for whom. Today, one, from the variables     |
+| `src/signin/`     | Who is asking. Today, Cloudflare Access                                 |
+| `src/publish/`    | How a draft goes live. Today, a pull request                            |
+| `src/git/`        | GitHub, and how branches are named                                      |
+| `src/settings.ts` | `webpress.editor.json`                                                  |
+| `src/content/`    | Rules about content, with no network: addresses, redirects, new files   |
+| `web/`            | The page itself, in React                                               |
+| `tests/`          | The editor in a real browser, against its real Worker and a fake GitHub |
 
-## Develop
+`sites.ts`, `signin/`, and `publish/` are the places to add another way of doing
+things, such as one editor for several sites, without touching the rest.
+
+The editor imports from the engine (`webpress/…`), and never from a site.
+
+## Work on it
 
 ```sh
-bun run editor:dev      # Vite dev server (web/), proxies /api → wrangler dev
-bun run editor:build    # build the SPA → editor/dist
-bun run editor:deploy   # build + wrangler deploy
+bun run dev         # the page, at http://localhost:9998
+bunx wrangler dev   # the Worker, which the page sends /api to
+
+bun run test:unit
+bun run test        # in a browser
+bun run typecheck
 ```
 
-## Deploy / configure
-
-```sh
-bun run setup:editor          # guided: GitHub App, deploy, secrets, Access
-cd editor && bunx wrangler deploy
-```
-
-Secrets are set with `wrangler secret put …` (never committed). The git host is
-selected by the `GIT_HOST` var (`github` today; a `gitlab` adapter is the
-planned alternative); only the adapter + credential differ — identity, drafts,
-publish, and Access are host-agnostic.
+For `wrangler dev`, put `REQUIRE_ACCESS=false` and `GH_PRIVATE_KEY` in
+`.dev.vars`, which git ignores. It commits to the real repository, so point
+`GH_REPO` at one you can experiment on.
 
 ## License
 
 [GNU AGPL, version 3 only](LICENSE), unlike the rest of the repo, which is MIT.
-See [License](../README.md#license) in the main README.
+See [License](../README.md#license) in the main README. The AGPL entitles the
+people who use an editor to its source, so its page links to it: if you change the
+editor, point `SOURCE_URL` in `web/app.tsx` at your version.

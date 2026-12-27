@@ -1,123 +1,127 @@
-/**
- * Grouped content browser: pages / posts (by year) / events (by year) / config
- * as collapsible sections. Entries show the item's frontmatter TITLE (fetched
- * lazily per group, one GraphQL round-trip each, cached per base) with the
- * date from the filename as a prefix where present; the raw path stays
- * available via the filter (which searches both). Year groups are collapsed
- * except the most recent; filtering auto-expands matches.
- */
+/** The list of everything on the site that can be edited. */
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type ChangedFile } from "./api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { urlForContentPath } from "../src/content/urls";
+import type { ItemMeta, Listing, SiteApi } from "./api";
+import { Segmented } from "./controls";
+import { buildGroups, type Group } from "./groups";
 
-interface Groups {
-  [section: string]: { [sub: string]: string[] };
+const SORTS = [
+  { value: "site" as const, label: "Site order" },
+  { value: "title" as const, label: "A–Z" },
+  { value: "newest" as const, label: "Newest" },
+  { value: "oldest" as const, label: "Oldest" },
+];
+type Sort = (typeof SORTS)[number]["value"];
+
+const fileName = (p: string) => p.split("/").pop()!.replace(/\.md$/, "");
+const folder = (p: string) => p.slice(0, p.lastIndexOf("/"));
+
+/** Titles, addresses, and dates, fetched a folder at a time as they're shown. */
+function useMeta(api: SiteApi, base: string, listing: Listing | null) {
+  const [meta, setMeta] = useState<Record<string, ItemMeta>>({});
+  const asked = useRef(new Set<string>());
+
+  // A new listing means something moved, or it's another branch altogether.
+  useEffect(() => {
+    asked.current = new Set();
+    setMeta({});
+  }, [listing]);
+
+  const load = useCallback(
+    (paths: string[]) => {
+      const from = asked.current;
+      for (const dir of new Set(paths.map(folder))) {
+        if (from.has(dir)) continue;
+        from.add(dir);
+        api.meta(base, dir).then(
+          (found) => {
+            if (asked.current === from)
+              setMeta((had) => ({ ...had, ...found.meta }));
+          },
+          // The list still works by filename. Opening the group tries again.
+          () => from.delete(dir),
+        );
+      }
+    },
+    [api, base],
+  );
+  return { meta, load };
 }
-
-const SECTION_ORDER = ["pages", "posts", "events", "config"];
-
-function groupItems(items: string[]): Groups {
-  const g: Groups = {};
-  for (const p of items) {
-    const [, section, ...rest] = p.split("/"); // content/<section>/...
-    const sub = rest.length > 1 ? rest[0] : ""; // year bucket (posts/events)
-    ((g[section] ??= {})[sub] ??= []).push(p);
-  }
-  return g;
-}
-
-const stem = (p: string) => (p.split("/").pop() ?? p).replace(/\.md$/, "");
-const dateOf = (p: string) => stem(p).match(/\d{4}-\d{2}-\d{2}/)?.[0];
 
 export function FileList({
+  api,
   base,
-  items,
+  listing,
   selected,
   changed,
   onOpen,
 }: {
+  api: SiteApi;
   base: string;
-  items: string[];
+  listing: Listing | null;
   selected: string | null;
-  changed: ChangedFile[];
+  /** Paths that the person's draft changes. */
+  changed: Set<string>;
   onOpen: (path: string) => void;
 }) {
   const [filter, setFilter] = useState("");
-  const [titles, setTitles] = useState<Record<string, string>>({});
-  const requested = useRef(new Set<string>());
+  const [sort, setSort] = useState<Sort>("site");
+  const { meta, load } = useMeta(api, base, listing);
 
-  // Titles are per-base; drop the cache when the base changes.
+  const groups = useMemo(
+    () => (listing ? buildGroups(listing.items, listing.nav) : []),
+    [listing],
+  );
   useEffect(() => {
-    requested.current = new Set();
-    setTitles({});
-  }, [base]);
+    for (const g of groups) if (g.open) load(g.items);
+  }, [groups, load]);
 
-  const ensureTitles = (dir: string) => {
-    if (!base || requested.current.has(dir)) return;
-    requested.current.add(dir);
-    api
-      .titles(dir, base)
-      .then((d) => setTitles((cur) => ({ ...cur, ...d.titles })))
-      .catch(() => requested.current.delete(dir));
+  const wanted = filter.trim().toLowerCase();
+  // Searching looks at titles, so it needs all of them.
+  useEffect(() => {
+    if (wanted && listing) load(listing.items);
+  }, [wanted, listing, load]);
+
+  const titleOf = (p: string) => meta[p]?.title ?? fileName(p);
+  const urlOf = (p: string) => meta[p]?.url ?? urlForContentPath(p) ?? "";
+  const dateOf = (p: string) =>
+    meta[p]?.date ?? /\d{4}-\d{2}-\d{2}/.exec(p)?.[0] ?? "";
+
+  const matches = (p: string) =>
+    [p, titleOf(p), urlOf(p)].some((s) => s.toLowerCase().includes(wanted));
+  const sorted = (paths: string[]) => {
+    if (sort === "site") return paths;
+    return paths.toSorted((a, b) =>
+      sort === "title"
+        ? titleOf(a).localeCompare(titleOf(b))
+        : sort === "newest"
+          ? dateOf(b).localeCompare(dateOf(a))
+          : dateOf(a).localeCompare(dateOf(b)),
+    );
   };
 
-  const changedSet = useMemo(
-    () => new Set(changed.map((f) => f.path)),
-    [changed],
-  );
-
-  const groups = useMemo(() => {
-    const q = filter.toLowerCase();
-    const kept = q
-      ? items.filter(
-          (p) =>
-            p.toLowerCase().includes(q) ||
-            (titles[p] ?? "").toLowerCase().includes(q),
-        )
-      : items;
-    return groupItems(kept);
-  }, [items, filter, titles]);
-
-  const sections = SECTION_ORDER.filter((s) => groups[s]).concat(
-    Object.keys(groups).filter((s) => !SECTION_ORDER.includes(s)),
-  );
-
-  // Load titles for the groups that render expanded by default.
-  useEffect(() => {
-    if (!items.length) return;
-    const g = groupItems(items);
-    for (const section of Object.keys(g)) {
-      const subs = Object.keys(g[section]).sort().reverse();
-      // Flat entries (pages, config, recurring-event series) always show, so
-      // always load their titles; plus the newest year bucket (expanded).
-      if (subs.includes("")) ensureTitles(`content/${section}`);
-      const newestYear = subs.find((s) => s !== "");
-      if (newestYear) ensureTitles(`content/${section}/${newestYear}`);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, base]);
-
-  const entry = (p: string) => {
-    const title = titles[p];
-    const date = dateOf(p);
+  const entry = (p: string, group: Group) => {
+    const dated = group.type === "events" || group.type === "posts";
     return (
-      <a
+      <button
+        type="button"
         key={p}
-        className={`${selected === p ? "sel" : ""}${changedSet.has(p) ? " edited" : ""}`}
+        aria-current={selected === p}
+        className={`entry${selected === p ? " sel" : ""}`}
         onClick={() => onOpen(p)}
       >
-        {changedSet.has(p) && (
-          <span className="dot" aria-label="has draft edits" />
-        )}
-        {title ? (
-          <>
-            {date && <span className="date">{date}</span>}
-            {title}
-          </>
-        ) : (
-          stem(p)
-        )}
-      </a>
+        <span className="entry__title">
+          {changed.has(p) && (
+            <span className="dot" role="img" aria-label="In your draft:" />
+          )}
+          {titleOf(p)}
+          {meta[p]?.draft && <span className="entry__tag">off the site</span>}
+        </span>
+        <span className="entry__detail">
+          {dated ? dateOf(p).slice(0, 16).replace("T", " ") : urlOf(p) || p}
+        </span>
+      </button>
     );
   };
 
@@ -125,47 +129,38 @@ export function FileList({
     <aside id="list">
       <input
         className="f"
-        placeholder="filter…"
+        type="search"
+        placeholder="Search the site"
+        aria-label="Search the site"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       />
-      {sections.map((section) => {
-        // Flat entries (recurring series, pages) first, then years newest-first.
-        const subs = Object.keys(groups[section]).sort((a, b) =>
-          a === "" ? -1 : b === "" ? 1 : b.localeCompare(a),
-        );
-        const total = subs.reduce((n, s) => n + groups[section][s].length, 0);
-        const firstYear = subs.find((s) => s !== "");
+      <div className="sortbar">
+        <Segmented
+          label="Sort"
+          options={SORTS}
+          selected={[sort]}
+          onPress={setSort}
+        />
+      </div>
+
+      {groups.map((g) => {
+        const shown = sorted(g.items.filter(matches));
+        if (!shown.length) return null;
         return (
-          <details key={section} open>
+          <details
+            key={g.id}
+            className={`grp grp--${g.type}`}
+            open={g.open || wanted !== ""}
+            onToggle={(e) => {
+              if (e.currentTarget.open) load(g.items);
+            }}
+          >
             <summary>
-              {section} <span className="count">{total}</span>
+              {g.label}
+              <span className="count">{shown.length}</span>
             </summary>
-            {subs.map((sub, i) =>
-              sub === "" ? (
-                <div key="flat" className="entries">
-                  {groups[section][sub].map(entry)}
-                </div>
-              ) : (
-                <details
-                  key={sub}
-                  className="year"
-                  open={sub === firstYear || !!filter}
-                  onToggle={(e) => {
-                    if ((e.target as HTMLDetailsElement).open)
-                      ensureTitles(`content/${section}/${sub}`);
-                  }}
-                >
-                  <summary>
-                    {sub}{" "}
-                    <span className="count">{groups[section][sub].length}</span>
-                  </summary>
-                  <div className="entries">
-                    {groups[section][sub].map(entry)}
-                  </div>
-                </details>
-              ),
-            )}
+            <div className="entries">{shown.map((p) => entry(p, g))}</div>
           </details>
         );
       })}

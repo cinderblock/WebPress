@@ -1,59 +1,65 @@
-/**
- * Raw body editor — Monaco (the VS Code engine): syntax highlighting,
- * find/replace, multi-cursor, minimap. Same imperative `getValue` contract as
- * the WYSIWYG editor so the App can swap between them losslessly. Theme
- * follows the OS color scheme live.
- */
+/** Edits a file as text, with Monaco, the editor from VS Code. */
 import "./monaco-setup";
 import Editor from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import {
-  forwardRef,
   useImperativeHandle,
   useRef,
   useSyncExternalStore,
+  type Ref,
 } from "react";
-import type { EditorHandle } from "./wysiwyg";
+import type { EditorHandle } from "./handle";
 
-const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
-function useSystemDark(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      darkQuery.addEventListener("change", cb);
-      return () => darkQuery.removeEventListener("change", cb);
+const dark = window.matchMedia("(prefers-color-scheme: dark)");
+const useDark = () =>
+  useSyncExternalStore(
+    (onChange) => {
+      dark.addEventListener("change", onChange);
+      return () => dark.removeEventListener("change", onChange);
     },
-    () => darkQuery.matches,
+    () => dark.matches,
   );
-}
 
-export const Raw = forwardRef<EditorHandle, { initial: string }>(function Raw(
-  { initial },
+export function Raw({
+  initial,
+  language,
   ref,
-) {
-  const model = useRef<editor.IStandaloneCodeEditor | null>(null);
-  const dark = useSystemDark();
+}: {
+  initial: string;
+  language: "markdown" | "json";
+  ref: Ref<EditorHandle>;
+}) {
+  const instance = useRef<editor.IStandaloneCodeEditor>(null);
+  const saved = useRef(initial);
+  const isDark = useDark();
 
-  useImperativeHandle(ref, () => ({
-    getValue: () => model.current?.getValue() ?? initial,
-  }));
+  useImperativeHandle(ref, () => {
+    const getValue = () => instance.current?.getValue() ?? initial;
+    return {
+      getValue,
+      isChanged: () => getValue() !== saved.current,
+      markSaved: (value) => {
+        saved.current = value;
+      },
+    };
+  }, [initial]);
 
   return (
     <Editor
       className="raw"
-      defaultLanguage="markdown"
+      defaultLanguage={language}
       defaultValue={initial}
-      theme={dark ? "vs-dark" : "light"}
-      onMount={(ed) => {
-        model.current = ed;
+      theme={isDark ? "vs-dark" : "light"}
+      onMount={(mounted) => {
+        instance.current = mounted;
       }}
       options={{
         wordWrap: "on",
-        minimap: { enabled: true },
+        minimap: { enabled: false },
         fontSize: 14,
-        lineNumbers: "on",
         scrollBeyondLastLine: false,
         automaticLayout: true,
       }}
     />
   );
-});
+}

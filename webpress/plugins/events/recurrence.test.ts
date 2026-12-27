@@ -134,20 +134,6 @@ describe("recurrence extras", () => {
     expect(got).not.toContain("2026-08-10");
   });
 
-  test("a date YAML read as a Date counts too", () => {
-    // `exdate: [2026-08-10]`, without quotes.
-    const got = occurrences(
-      {
-        rrule: "FREQ=WEEKLY;BYDAY=MO",
-        exdate: [new Date("2026-08-10") as unknown as string],
-      },
-      "2026-08-03",
-      "2026-08-01",
-      "2026-08-17",
-    );
-    expect(got).toEqual(["2026-08-03", "2026-08-17"]);
-  });
-
   test("window bounds are inclusive and exclude pre-dtstart dates", () => {
     const got = occurrences(
       { rrule: "FREQ=WEEKLY;BYDAY=MO" },

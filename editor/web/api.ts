@@ -1,92 +1,136 @@
-/** Typed fetch client for the webpress-edit Worker's /api/* routes. */
+/** The browser's side of the Worker's API (src/index.ts and src/api.ts). */
+
+import type { EventCategory } from "../src/api";
+import type { ItemMeta } from "../src/content/meta";
+import type { NewItemInput } from "../src/content/new-item";
+import type { Finding } from "../src/content/style";
+import type { BranchDetail, ChangedFile } from "../src/git/github";
+import type { Review } from "../src/publish";
+
+export type { ChangedFile, EventCategory, Finding, ItemMeta, NewItemInput };
+
+export interface SiteInfo {
+  id: string;
+  /** Where the live site is served, with no trailing slash. */
+  origin: string;
+  productionBranch: string;
+}
 
 export interface Me {
   email: string;
+  name: string;
+  /** Why anyone at all can use this editor, or null when they can't. */
+  unprotected: string | null;
+  sites: SiteInfo[];
 }
-export interface ItemDetail {
-  path: string;
-  ref: string;
-  base: string;
-  fromDraft: boolean;
-  frontmatter: Record<string, unknown>;
-  body: string;
-  sha: string;
+
+/** An entry in the site's menu (content/config/navigation.json). */
+export interface NavItem {
+  label: string;
+  to?: string;
+  children?: NavItem[];
 }
-export interface LintFinding {
-  ruleId: string;
-  level: "error" | "warn";
-  line: number;
-  column: number;
-  match: string;
-  message: string;
-  suggest?: string;
+
+export interface Listing {
+  /** Paths of the files that can be edited. */
+  items: string[];
+  name: string;
+  timezone: string;
+  nav: NavItem[];
+  categories: EventCategory[];
 }
+
+/** An open file. Settings files are edited as text, and never as Markdown. */
+export type Item = { path: string; fromDraft: boolean; sha: string } & (
+  | { kind: "markdown"; frontmatter: Record<string, unknown>; body: string }
+  | { kind: "json"; text: string }
+);
+
+export type Content =
+  | { frontmatter: Record<string, unknown>; body: string }
+  | { text: string };
+
 export interface SaveResult {
-  branch: string;
-  commitSha: string;
+  sha: string;
   previewUrl: string;
-  lint: LintFinding[];
-  autofixed: number;
+  findings: Finding[];
+  /** How many style problems were put right on the way. */
+  fixed: number;
+  warnings: string[];
 }
-export interface ChangedFile {
-  path: string;
-  status: string;
+
+export interface BranchInfo extends BranchDetail {
+  previewUrl: string;
+  isProduction: boolean;
+  draft: { who: string; base: string; mine: boolean } | null;
 }
-export interface Pr {
-  number: number;
-  url: string;
-  title?: string;
-}
-export interface DraftStatus {
-  base: string;
+
+export interface Status {
   draft: string;
-  exists: boolean;
   changed: ChangedFile[];
-  pr: Pr | null;
-  previewUrl?: string;
+  review: Review | null;
+  previewUrl: string | null;
 }
 
-async function req<T>(url: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(url, init);
-  const d = (await r.json()) as T & { error?: string };
-  if (!r.ok || d.error) throw new Error(d.error || `${r.status} ${url}`);
-  return d;
+/** The file changed since it was opened, so it wasn't saved. */
+export class SaveConflict extends Error {}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  // Once a sign-in runs out, Cloudflare Access answers with its sign-in page on
+  // another domain, which shows up here as a failed request or as HTML.
+  let response: Response;
+  let data: { error?: string; conflict?: boolean };
+  try {
+    response = await fetch(url, init);
+    data = await response.json();
+  } catch {
+    throw new Error(
+      "The editor's server didn't answer. If you've been away a while, copy anything you haven't saved, then reload the page to sign in again.",
+    );
+  }
+  if (response.ok) return data as T;
+  const message = data.error ?? `The server answered ${response.status}.`;
+  throw data.conflict ? new SaveConflict(message) : new Error(message);
 }
 
-const post = <T>(url: string, payload: unknown) =>
-  req<T>(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+export const getMe = () => request<Me>("/api/me");
 
-export const api = {
-  me: () => req<Me>("/api/me"),
-  branches: () => req<{ branches: string[] }>("/api/branches"),
-  list: (base: string) =>
-    req<{ base: string; items: string[] }>(
-      `/api/list?base=${encodeURIComponent(base)}`,
-    ),
-  item: (path: string, base: string) =>
-    req<ItemDetail>(
-      `/api/item?path=${encodeURIComponent(path)}&base=${encodeURIComponent(base)}`,
-    ),
-  status: (base: string) =>
-    req<DraftStatus>(`/api/status?base=${encodeURIComponent(base)}`),
-  titles: (dir: string, base: string) =>
-    req<{ titles: Record<string, string> }>(
-      `/api/titles?dir=${encodeURIComponent(dir)}&base=${encodeURIComponent(base)}`,
-    ),
-  save: (payload: {
-    base: string;
-    path: string;
-    frontmatter: Record<string, unknown>;
-    body: string;
-  }) => post<SaveResult>("/api/save", payload),
-  createBranch: (name: string, from: string) =>
-    post<{ branch: string }>("/api/branch", { name, from }),
-  publish: (base: string, title?: string) =>
-    post<{ pr: Pr; alreadyOpen: boolean }>("/api/publish", { base, title }),
-  discard: (base: string) =>
-    post<{ discarded: string }>("/api/discard", { base }),
-};
+/** Everything that can be done to one site. */
+export function siteApi(id: string) {
+  const root = `/api/sites/${encodeURIComponent(id)}`;
+  const get = <T>(action: string, query: Record<string, string> = {}) =>
+    request<T>(`${root}/${action}?${new URLSearchParams(query)}`);
+  const post = <T>(action: string, body: unknown) =>
+    request<T>(`${root}/${action}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  return {
+    branches: () => get<{ branches: string[] }>("branches"),
+    branchInfo: () => get<{ branches: BranchInfo[] }>("branch-info"),
+    list: (base: string) => get<Listing>("list", { base }),
+    item: (base: string, path: string) => get<Item>("item", { base, path }),
+    meta: (base: string, dir: string) =>
+      get<{ meta: Record<string, ItemMeta> }>("meta", { base, dir }),
+    status: (base: string) => get<Status>("status", { base }),
+    save: (args: { base: string; path: string; sha: string } & Content) =>
+      post<SaveResult>("save", args),
+    create: (args: { base: string } & NewItemInput) =>
+      post<{ path: string; url: string }>("create", args),
+    rename: (args: { base: string; from: string; slug: string }) =>
+      post<{
+        path: string;
+        url: string;
+        fromUrl: string;
+        redirected: boolean;
+      }>("rename", args),
+    createBranch: (name: string, from: string) =>
+      post<{ branch: string }>("branch", { name, from }),
+    publish: (base: string) => post<{ review: Review }>("publish", { base }),
+    discard: (base: string) => post<object>("discard", { base }),
+  };
+}
+
+export type SiteApi = ReturnType<typeof siteApi>;

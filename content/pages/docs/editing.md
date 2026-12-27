@@ -3,7 +3,7 @@ id: 1004
 slug: editing
 path: /docs/editing
 title: Editing
-modified: '2026-07-24T12:00:00'
+modified: '2026-12-27T12:00:00'
 order: 3
 ---
 
@@ -11,7 +11,9 @@ Everything on a WebPress site is a Markdown file in git — but that does not me
 
 ## The spectrum
 
-**In-browser WYSIWYG.** Non-technical collaborators edit pages visually in the browser — no accounts on new tools, no local setup, no Markdown knowledge required. Saving creates a commit on a draft branch and hands back a live preview URL. When the change is ready, one click opens a pull request for review. Style rules run at save time, so brand and inclusive-language issues are caught while editing, not in review.
+**In-browser WYSIWYG.** Non-technical collaborators edit pages visually in the browser — no accounts on new tools, no local setup, no Markdown knowledge required. Saving creates a commit on a draft branch and hands back a live preview URL. When the change is ready, one click opens a pull request for review. Style rules and links are checked at save time, so problems are caught while editing, not in review.
+
+The editor also adds pages, posts, and events, including events that repeat, and it can change a page's address, leaving a redirect behind.
 
 **Markdown in the GitHub UI.** Comfortable with Markdown but not with a local checkout? Edit the file directly on GitHub. The frontmatter schemas are documented in [Content Model](/docs/content-model), and CI runs the content linter on every pull request.
 

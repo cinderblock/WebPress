@@ -1,22 +1,18 @@
 import react from "@vitejs/plugin-react";
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
-// Builds the editor SPA (web/) → dist/, served by the webpress-edit Worker's
-// Static Assets binding. The Worker owns /api/*; assets serve everything else.
-// Paths are anchored to this config's directory (not the CWD), since it's run
-// from the repo root via `--config editor/vite.config.ts`.
+// Builds the editor's pages (web/) into dist/, which its Worker serves.
 export default defineConfig({
-  root: fileURLToPath(new URL("web", import.meta.url)),
+  root: "web",
+  // Not under web/, where Vite would put it by default.
+  cacheDir: "../node_modules/.vite",
   plugins: [react()],
-  build: {
-    outDir: fileURLToPath(new URL("dist", import.meta.url)),
-    emptyOutDir: true,
-  },
+  build: { outDir: "../dist", emptyOutDir: true },
   server: {
     port: 9998,
     strictPort: true,
-    // Proxy API calls to a locally-running `wrangler dev` during SPA dev.
-    proxy: { "/api": "http://127.0.0.1:8787" },
+    // `wrangler dev` answers the API. A pattern, since a plain "/api" would also
+    // take the source file /api.ts.
+    proxy: { "^/api/": "http://127.0.0.1:8787" },
   },
 });

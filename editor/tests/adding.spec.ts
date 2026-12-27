@@ -1,0 +1,86 @@
+/** Adding pages, posts, and events. */
+
+import type { Page } from "@playwright/test";
+import { DRAFT, expect, test } from "./harness";
+
+async function start(page: Page, kind: string) {
+  await page.getByRole("button", { name: "+ New" }).click();
+  await page.getByRole("button", { name: new RegExp(`^${kind}`) }).click();
+}
+const address = (page: Page) => page.locator(".wiz__url code");
+
+test("an event, from its address to its file", async ({ page, github }) => {
+  await page.goto("/");
+  await start(page, "One-time event");
+  await page.getByLabel("Title").fill("Summit hike");
+  await page.getByLabel("Date").fill("2027-05-01");
+  await page.getByLabel("Starts").fill("11:00");
+  await page.getByLabel("Ends").fill("14:00");
+  await page.getByLabel("Place (optional)").fill("The trailhead");
+  await expect(address(page)).toHaveText("/event/2027-05-01-summit-hike");
+
+  await expect(page.getByRole("button", { name: "Fax" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Social" }).click();
+  await expect(page.locator(".wiz__note")).toContainText("with food");
+  await page.getByRole("button", { name: "Create one-time event" }).click();
+
+  const path = "content/events/2027/2027-05-01-summit-hike.md";
+  await expect(page.locator(".path")).toContainText(path);
+  const file = github.files(DRAFT)[path];
+  expect(file).toContain("path: /event/2027-05-01-summit-hike\n");
+  expect(file).toContain("The trailhead");
+  expect(file).toMatch(/categories:\n\s+- Social\n/);
+  // On the branch that's live, it stays off the site until someone says.
+  expect(file).toContain("draft: true\n");
+  await expect(
+    page.locator("#list").getByRole("button", { name: /Summit hike/ }),
+  ).toContainText("off the site");
+});
+
+test("a page, under another one", async ({ page }) => {
+  await page.goto("/");
+  await start(page, "Page");
+  await page.getByLabel("Title").fill("Boots");
+  await expect(address(page)).toHaveText("/boots");
+
+  const under = page.getByRole("button", { name: "Under" });
+  await under.click();
+  await page.getByRole("combobox", { name: "Filter pages" }).fill("trails");
+  await expect(page.getByRole("option")).toHaveText(["/hiking/trails"]);
+  await page.keyboard.press("Enter");
+  await expect(under).toBeFocused();
+  await expect(address(page)).toHaveText("/hiking/trails/boots");
+
+  await under.click();
+  await page.getByRole("option", { name: "Top level" }).click();
+  await expect(address(page)).toHaveText("/boots");
+});
+
+test("on another branch, nothing needs keeping off the site", async ({
+  page,
+  github,
+}) => {
+  github.branches.set("spring", github.branches.get("master")!);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Branch/ }).click();
+  await page.getByRole("option", { name: "spring" }).click();
+  await start(page, "Post");
+  await page.getByLabel("Title").fill("Spring plans");
+  await page.getByLabel("Date").fill("2027-03-01");
+  await expect(page.getByRole("switch")).toHaveCount(0);
+  await page.getByRole("button", { name: "Create post" }).click();
+  await expect(page.locator(".path")).toContainText("spring-plans.md");
+  const files = github.files("draft/jane/spring");
+  const path = Object.keys(files).find((p) => p.includes("spring-plans"))!;
+  expect(files[path]).not.toContain("draft:");
+});
+
+test("something already there isn't replaced", async ({ page, github }) => {
+  await page.goto("/");
+  await start(page, "Page");
+  await page.getByLabel("Title").fill("Chess");
+  await page.getByRole("button", { name: "Create page" }).click();
+  await expect(page.locator(".wiz").getByRole("alert")).toBeVisible();
+  await expect(page.getByLabel("Title")).toHaveValue("Chess");
+  expect(github.branches.has(DRAFT)).toBe(false);
+});

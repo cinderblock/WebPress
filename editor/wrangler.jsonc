@@ -1,40 +1,34 @@
 {
-  // The WYSIWYG editor — a SEPARATE Worker from the production `webpress` site
-  // (which stays pure static). Deployed to its own domain behind Cloudflare
-  // Access.
-  "$schema": "../node_modules/wrangler/config-schema.json",
+  // The editor's own Worker, separate from the site's.
+  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "webpress-edit",
   "main": "src/index.ts",
-  "compatibility_date": "2026-07-01",
-  // gray-matter (frontmatter serialize) needs Node Buffer at runtime.
+  "compatibility_date": "2026-12-09",
+  // gray-matter needs Node's Buffer.
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  // The editor SPA (web/ → dist/, built by Vite). The Worker owns /api/* via
-  // run_worker_first; static assets serve the SPA for every other path.
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/health"],
   },
-  // Non-secret config — plain variables, safe to commit. Filled per deployment
-  // by `bun run setup:editor`. The ONLY secret is GH_PRIVATE_KEY (and, for the
-  // GitLab host, GITLAB_TOKEN), set via `wrangler secret put` — never committed.
+  // None of these are secret. `bun run setup:editor` fills them in. The one
+  // secret, GH_PRIVATE_KEY, is set with `wrangler secret put`. The editor
+  // refuses every request until they are all set.
   "vars": {
-    "GIT_HOST": "github",
-    "EDITOR_DEFAULT_BASE": "master",
-    // "OWNER/REPO" — filled in by `bun run setup:editor` (scripts/setup-editor.ts).
+    // The site: its GitHub repository ("owner/name"), the branch the live site
+    // is built from, and the name of the Worker that serves it.
     "GH_REPO": "",
-    // Set by scripts/setup-editor.ts after you create the GitHub App.
+    "PRODUCTION_BRANCH": "master",
+    "SITE_WORKER": "webpress",
+    // Your account's name in <name>.workers.dev. Only needed when the editor
+    // has a domain of its own.
+    "WORKERS_SUBDOMAIN": "",
+    // The GitHub App that commits, and its installation on the repository.
     "GH_APP_ID": "",
-    // Set by scripts/setup-editor.ts after you install the GitHub App.
     "GH_INSTALLATION_ID": "",
-    "GITLAB_PROJECT_ID": "",
-    // Cloudflare Access. Both are REQUIRED: without them the editor refuses
-    // every request, because it commits to your repo as a trusted GitHub App
-    // and an unconfigured deploy would otherwise be open to anyone with the
-    // URL. `bun run setup:editor` fills these in.
-    //
-    // For local development only, add: "REQUIRE_ACCESS": "false"
+    // Cloudflare Access, which decides who can sign in. To run the editor on
+    // your own computer without it, put REQUIRE_ACCESS=false in .dev.vars.
     "CF_ACCESS_TEAM_DOMAIN": "",
     "CF_ACCESS_AUD": "",
   },

@@ -1,0 +1,36 @@
+/*
+ * Every colour the editor uses, for light and dark. The other files only refer
+ * to these.
+ */
+
+:root {
+  --accent: #5558e0;
+  --accent-soft: #eef0fd;
+  /* Text on the accent colour. */
+  --on-accent: #ffffff;
+  /* Errors, and buttons that throw work away. */
+  --bad: #b3261e;
+  --ink: #1a1b26;
+  --muted: #5d5f70;
+  --line: #e1e3ee;
+  --hover: #f1f2f9;
+  --bg: #ffffff;
+  --bg-raised: #f8f9fd;
+  --bar: #eceef8;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #8b8ef0;
+    --accent-soft: #2b2d55;
+    --on-accent: #17181f;
+    --bad: #ff8f86;
+    --ink: #e8e9f2;
+    --muted: #9c9eb2;
+    --line: #35374a;
+    --hover: #272939;
+    --bg: #17181f;
+    --bg-raised: #1e2029;
+    --bar: #232532;
+  }
+}

@@ -1,0 +1,44 @@
+/*
+ * The application's top bar — brand, branch picker, + New, identity.
+ */
+
+/* Not a bare `header`: the list of branches has one of its own. */
+#root > header {
+  background: var(--bar);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  padding: 0.6rem 1rem;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+}
+#root > header .brand {
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+#root > header .who {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+#root > header .primary {
+  font: inherit;
+  font-size: 0.85rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 0;
+  border-radius: 6px;
+  padding: 0.3rem 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#root > header .primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#root > header .source {
+  font-size: 0.85rem;
+  color: var(--muted);
+}

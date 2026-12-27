@@ -1,201 +1,229 @@
 /**
- * Smart frontmatter form.
+ * The fields above a page's text, from its frontmatter: a switch for a yes or
+ * no, a date picker for a date, and so on.
  *
- * Renders typed widgets per field (toggles for booleans, datetime pickers for
- * dates, comma lists for string arrays) instead of a wall of text inputs.
- * Legacy WordPress plumbing (id, slug, path) lives in a collapsed "Advanced"
- * section — `id` is the old WP post ID, kept read-only for reference.
- *
- * Round-trip rule: only fields the editor actually TOUCHED are rebuilt into
- * the saved frontmatter; untouched fields keep their original value verbatim
- * (so date formats, seconds, etc. never churn in git diffs).
+ * Only fields that someone changes are rewritten. The rest are saved exactly as
+ * they were, so a small edit is a small change in the history.
  */
 
 import { useState } from "react";
+import type { Recurrence } from "webpress/plugins/events/recurrence";
+import { Switch } from "./controls";
+import { nowIn } from "./dates";
+import { RecurrenceField } from "./recurrence-field";
 
-export type FieldKind =
+type FieldKind =
   | "readonly"
-  | "toggle"
+  | "switch"
   | "datetime"
   | "list"
   | "text"
-  | "json";
+  | "number"
+  | "recurrence";
+
+export type FieldValue = string | boolean | Recurrence | null;
 
 export interface FieldSpec {
   key: string;
   kind: FieldKind;
+  /** Shown only when asked for. */
   advanced: boolean;
-  /** editable value as shown in the widget */
-  initial: string | boolean;
+  /** The value, as its control holds it. */
+  initial: FieldValue;
 }
 
-const DATE_KEYS = new Set(["date", "modified", "start", "end"]);
-const ADVANCED_KEYS = new Set(["id", "slug", "path", "modified", "timezone"]);
-const DATE_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?/;
+const LABELS: Record<string, string> = {
+  allDay: "All day",
+  categories: "Categories",
+  cost: "Cost",
+  date: "Date",
+  draft: "Keep off the site",
+  end: "Ends",
+  excerpt: "Summary",
+  id: "ID",
+  isVirtual: "Online",
+  modified: "Last changed",
+  order: "Position in lists",
+  organizer: "Organizer",
+  path: "Address",
+  slug: "Short name",
+  start: "Starts",
+  tags: "Tags",
+  timezone: "Time zone",
+  virtualUrl: "Online link",
+  website: "Website",
+};
 
-/** '2026-01-21 18:30:00' | '2026-01-21T18:30:00' → '2026-01-21T18:30' */
-function toDatetimeLocal(v: string): string | null {
-  const m = v.match(DATE_RE);
-  return m ? `${m[1]}T${m[2]}` : null;
+const DATES = new Set(["date", "modified", "start", "end"]);
+const ADVANCED = new Set(["id", "slug", "path", "modified", "timezone"]);
+/** Changing an address takes a redirect: that's "Change address". */
+const READONLY = new Set(["id", "slug", "path"]);
+
+/** "2026-01-21 18:30:00" or "2026-01-21T18:30:00" as a date picker wants it. */
+function toPicker(value: string): string | null {
+  const m = value.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+  return m && `${m[1]}T${m[2]}`;
 }
 
-/** Rebuild an edited datetime in the ORIGINAL string's format. */
-function fromDatetimeLocal(input: string, original: string): string {
-  const sep = original.includes("T") ? "T" : " ";
-  const seconds = /:\d{2}:\d{2}/.test(original) ? ":00" : "";
-  return input.replace("T", sep) + seconds;
+/** A picked date, written the way the file wrote the one it replaces. */
+function fromPicker(picked: string, original: string): string {
+  const seconds = /\d{2}:\d{2}:\d{2}/.test(original) ? ":00" : "";
+  return picked.replace("T", original.includes("T") ? "T" : " ") + seconds;
 }
 
-export function classify(fm: Record<string, unknown>): FieldSpec[] {
-  const specs: FieldSpec[] = [];
-  for (const [key, v] of Object.entries(fm)) {
-    if (key === "title") continue; // rendered separately, prominently
-    const advanced = ADVANCED_KEYS.has(key);
-    if (key === "id") {
-      specs.push({ key, kind: "readonly", advanced: true, initial: String(v) });
-    } else if (typeof v === "boolean") {
-      specs.push({ key, kind: "toggle", advanced, initial: v });
-    } else if (
-      typeof v === "string" &&
-      DATE_KEYS.has(key) &&
-      toDatetimeLocal(v)
-    ) {
-      specs.push({
-        key,
-        kind: "datetime",
-        advanced,
-        initial: toDatetimeLocal(v)!,
-      });
-    } else if (Array.isArray(v) && v.every((x) => typeof x === "string")) {
-      specs.push({ key, kind: "list", advanced, initial: v.join(", ") });
-    } else if (typeof v === "string" || typeof v === "number") {
-      specs.push({ key, kind: "text", advanced, initial: String(v) });
-    } else if (v !== null && v !== undefined) {
-      // objects (venue …) — visible but not editable yet
-      specs.push({
-        key,
-        kind: "json",
-        advanced: true,
-        initial: JSON.stringify(v),
-      });
-    }
+function fieldFor(key: string, value: unknown): Omit<FieldSpec, "advanced"> {
+  if (key === "recurrence")
+    return {
+      key,
+      kind: "recurrence",
+      initial: (value ?? null) as Recurrence | null,
+    };
+  if (READONLY.has(key)) return { key, kind: "readonly", initial: `${value}` };
+  if (typeof value === "boolean")
+    return { key, kind: "switch", initial: value };
+  if (typeof value === "string") {
+    const picked = DATES.has(key) ? toPicker(value) : null;
+    return picked
+      ? { key, kind: "datetime", initial: picked }
+      : { key, kind: "text", initial: value };
   }
-  // Editable basics first, advanced last.
-  return specs.sort((a, b) => Number(a.advanced) - Number(b.advanced));
+  if (typeof value === "number")
+    return { key, kind: "number", initial: `${value}` };
+  if (Array.isArray(value) && value.every((x) => typeof x === "string"))
+    return { key, kind: "list", initial: value.join(", ") };
+  // Anything else, such as a venue, can be seen here and edited in git.
+  return { key, kind: "readonly", initial: JSON.stringify(value) };
 }
 
-/** Merge touched edits back over the original frontmatter. */
+export function classify(frontmatter: Record<string, unknown>): FieldSpec[] {
+  const entries = Object.entries(frontmatter).filter(
+    ([key, value]) => key !== "title" && value !== null && value !== undefined,
+  );
+  // Any event can be made to repeat.
+  if ("start" in frontmatter && !frontmatter.recurrence)
+    entries.push(["recurrence", null]);
+  return entries
+    .map(([key, value]) => {
+      const field = fieldFor(key, value);
+      return {
+        ...field,
+        advanced:
+          ADVANCED.has(key) ||
+          (field.kind === "readonly" && typeof value === "object"),
+      };
+    })
+    .sort((a, b) => Number(a.advanced) - Number(b.advanced));
+}
+
+/** The frontmatter to save: `original`, with the fields that were changed. */
 export function buildFrontmatter(
   original: Record<string, unknown>,
   specs: FieldSpec[],
-  values: Record<string, string | boolean>,
-  stampModified: boolean,
+  values: Record<string, FieldValue>,
+  timezone: string,
 ): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...original };
-  for (const s of specs) {
-    const v = values[s.key];
-    if (v === undefined || v === s.initial) continue; // untouched → keep verbatim
-    const orig = original[s.key];
-    if (s.kind === "toggle") out[s.key] = v === true;
-    else if (s.kind === "datetime")
-      out[s.key] = fromDatetimeLocal(String(v), String(orig));
-    else if (s.kind === "list")
-      out[s.key] = String(v)
+  const out = { ...original };
+  for (const { key, kind, initial } of specs) {
+    const value = values[key];
+    if (value === undefined || value === initial) continue;
+    if (kind === "recurrence" && value === null) delete out[key];
+    else if (kind === "datetime")
+      out[key] = fromPicker(String(value), String(original[key]));
+    else if (kind === "list")
+      out[key] = String(value)
         .split(",")
         .map((x) => x.trim())
         .filter(Boolean);
-    else if (s.kind === "text")
-      out[s.key] = typeof orig === "number" ? Number(v) : String(v);
+    else if (kind === "number") {
+      // Emptied, or left half typed: keep the number it had.
+      if (/\d/.test(String(value))) out[key] = Number(value);
+    } else out[key] = value;
   }
-  // Stamp modification time on save when the item tracks one.
-  if ("modified" in out && stampModified) {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    out.modified = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  }
+  if ("modified" in out && !values.modified) out.modified = nowIn(timezone);
   return out;
 }
 
 export function FrontmatterForm({
   specs,
   values,
+  timezone,
   onChange,
 }: {
   specs: FieldSpec[];
-  values: Record<string, string | boolean>;
-  onChange: (key: string, value: string | boolean) => void;
+  values: Record<string, FieldValue>;
+  timezone: string;
+  onChange: (key: string, value: FieldValue) => void;
 }) {
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const basic = specs.filter((s) => !s.advanced);
+  const [showAll, setShowAll] = useState(false);
+  /** Null is a value here: an event that has stopped repeating. */
+  const valueOf = (s: FieldSpec) =>
+    s.key in values ? values[s.key] : s.initial;
+  const recurrence = specs.find((s) => s.kind === "recurrence");
+  const start = specs.find((s) => s.key === "start");
   const advanced = specs.filter((s) => s.advanced);
 
   const field = (s: FieldSpec) => {
-    const v = values[s.key] ?? s.initial;
-    switch (s.kind) {
-      case "readonly":
-      case "json":
-        return (
-          <span className="ro">
-            {String(v)}
-            {s.key === "id" && <em> (WordPress ID)</em>}
-          </span>
-        );
-      case "toggle":
-        return (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={v === true}
-            className={`toggle${v === true ? " on" : ""}`}
-            onClick={() => onChange(s.key, v !== true)}
-          >
-            <span className="knob" />
-          </button>
-        );
-      case "datetime":
-        return (
-          <input
-            type="datetime-local"
-            value={String(v)}
-            onChange={(e) => onChange(s.key, e.target.value)}
-          />
-        );
-      default:
-        return (
-          <input
-            value={String(v)}
-            onChange={(e) => onChange(s.key, e.target.value)}
-          />
-        );
-    }
+    const label = LABELS[s.key] ?? s.key;
+    const value = valueOf(s);
+    if (s.kind === "readonly" || s.kind === "switch")
+      return (
+        <div key={s.key} className="fmField">
+          <span aria-hidden={s.kind === "switch"}>{label}</span>
+          {s.kind === "switch" ? (
+            <Switch
+              label={label}
+              on={value === true}
+              onChange={(on) => onChange(s.key, on)}
+            />
+          ) : (
+            <span className="ro">{String(value)}</span>
+          )}
+        </div>
+      );
+    return (
+      <label key={s.key} className="fmField">
+        <span>
+          {label}
+          {s.kind === "list" && ", separated by commas"}
+        </span>
+        <input
+          type={s.kind === "datetime" ? "datetime-local" : "text"}
+          inputMode={s.kind === "number" ? "decimal" : undefined}
+          value={String(value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            // The picker gives "" while a date is incomplete.
+            if (s.kind === "datetime" && !next) return;
+            if (s.kind === "number" && !/^-?\d*\.?\d*$/.test(next)) return;
+            onChange(s.key, next);
+          }}
+        />
+      </label>
+    );
   };
 
   return (
     <div className="fm">
-      {basic.map((s) => (
-        <label key={s.key} className="fmField">
-          <span>{s.key}</span>
-          {field(s)}
-        </label>
-      ))}
-      {advanced.length > 0 && (
-        <>
-          <button
-            type="button"
-            className="fmAdvancedToggle"
-            onClick={() => setShowAdvanced((x) => !x)}
-          >
-            {showAdvanced ? "▾" : "▸"} advanced
-          </button>
-          {showAdvanced &&
-            advanced.map((s) => (
-              <label key={s.key} className="fmField adv">
-                <span>{s.key}</span>
-                {field(s)}
-              </label>
-            ))}
-        </>
+      {specs.filter((s) => !s.advanced && s !== recurrence).map(field)}
+      {recurrence && (
+        <RecurrenceField
+          value={valueOf(recurrence) as Recurrence | null}
+          start={start ? String(valueOf(start)) : ""}
+          timezone={timezone}
+          onChange={(next) => onChange(recurrence.key, next)}
+        />
       )}
+      {advanced.length > 0 && (
+        <button
+          type="button"
+          className="fmAdvancedToggle"
+          aria-expanded={showAll}
+          onClick={() => setShowAll(!showAll)}
+        >
+          <span aria-hidden="true">{showAll ? "▾" : "▸"}</span> More details
+        </button>
+      )}
+      {showAll && advanced.map(field)}
     </div>
   );
 }

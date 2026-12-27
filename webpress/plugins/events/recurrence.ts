@@ -52,12 +52,9 @@ function toYmd(ms: number): string {
 }
 const weekdayOf = (ms: number): Weekday => WEEKDAYS[new Date(ms).getUTCDay()];
 
-/**
- * Accepts '2026-12-19', '20261219', or a full timestamp; yields 'YYYY-MM-DD'.
- * Also a Date, which is how YAML reads a date written without quotes.
- */
-export function normalizeDate(v: string | Date): string {
-  const s = v instanceof Date ? v.toISOString() : v.trim();
+/** Accepts '2026-12-19', '20261219', or a full timestamp; yields 'YYYY-MM-DD'. */
+export function normalizeDate(v: string): string {
+  const s = v.trim();
   const compact = s.match(/^(\d{4})(\d{2})(\d{2})/);
   if (compact) return `${compact[1]}-${compact[2]}-${compact[3]}`;
   return s.slice(0, 10);

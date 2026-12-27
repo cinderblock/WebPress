@@ -14,8 +14,8 @@
     // there, so migrated links keep working (webpress/paths.ts).
     "html_handling": "drop-trailing-slash",
   },
-  // workers.dev stays on: the editor derives the live site's origin from it
-  // (editor/web/app.tsx, liveOrigin). The custom domain,
+  // workers.dev stays on: it's where the editor links to the live site
+  // (editor/src/preview-urls.ts). The custom domain,
   // webpress.example.com (site.json's url), is managed in the ops repo, not
   // here. Branches get workers.dev Preview URLs, which the editor links to as
   // its live preview.

@@ -1,9 +1,7 @@
 {
-  // Editor SPA (browser/React) + Worker source. The main site's root tsconfig
-  // covers app/; this covers editor/.
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
@@ -11,10 +9,8 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
-    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["web", "src", "vite.config.ts"]
+  "include": ["src", "web", "tests", "scripts", "*.config.ts"]
 }

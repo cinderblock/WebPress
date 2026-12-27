@@ -1,0 +1,24 @@
+/*
+ * `Segmented` (`web/controls.tsx`): a few choices, side by side.
+ */
+
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.seg button {
+  font: inherit;
+  font-size: 0.8rem;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 99px;
+  padding: 0.2rem 0.6rem;
+  cursor: pointer;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}

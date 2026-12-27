@@ -35,6 +35,19 @@ describe("readDocs", () => {
     );
   });
 
+  test("reads dates as text, with or without quotes", async () => {
+    await put(
+      "events/a.md",
+      "start: 2026-08-15 14:00:00\nend: '2026-08-15 18:00:00'\nskip: [2026-08-22]",
+    );
+    const [{ data }] = await readDocs(content, "events", render);
+    expect(data).toEqual({
+      start: "2026-08-15 14:00:00",
+      end: "2026-08-15 18:00:00",
+      skip: ["2026-08-22"],
+    });
+  });
+
   test("a missing folder has no docs", async () => {
     expect(await readDocs(content, "nope", render)).toEqual([]);
   });

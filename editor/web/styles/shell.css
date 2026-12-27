@@ -1,0 +1,19 @@
+/*
+ * The two-pane shell — the grid that holds the file list and the editor.
+ *
+ * The scroll behaviour here is load-bearing and interlocks with `filelist.css`
+ * and `document.css`; the comment on `.wrap` says how.
+ */
+
+.wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 20rem 1fr;
+  /*
+   * As tall as the window, not as tall as the content. Otherwise a long
+   * document stretches the row, and the list and the document scroll together.
+   * `#ed` scrolling on its own (document.css) prevents that too; keep both.
+   */
+  grid-template-rows: minmax(0, 1fr);
+}

@@ -1,0 +1,36 @@
+/*
+ * Phones: the list goes above the open file, and the page scrolls as one.
+ *
+ * Last, since it undoes the side-by-side scrolling set up in `base.css`,
+ * `shell.css`, `filelist.css`, and `document.css`.
+ */
+
+@media (max-width: 45rem) {
+  #root {
+    height: auto;
+    min-height: 100%;
+  }
+  .wrap {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  #list {
+    max-height: 40vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #ed {
+    overflow: visible;
+  }
+  .path {
+    flex-wrap: wrap;
+  }
+  /* The rich-text editor leaves wide margins for handles to drag with, which
+     take a mouse. */
+  .pane .wysiwyg .milkdown .ProseMirror {
+    padding: 1rem;
+  }
+  .pane .wysiwyg .milkdown-block-handle {
+    display: none;
+  }
+}

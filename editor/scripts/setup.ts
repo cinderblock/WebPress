@@ -1,17 +1,17 @@
 /**
- * Setup orchestrator for the WYSIWYG editor's infrastructure.
+ * Sets up an editor for one site: a GitHub App to commit with, Cloudflare
+ * Access to sign in with, and the Worker itself.
  *
- *   bun run setup:editor
+ *   bun run setup
  *
  * It detects current state itself (wrangler whoami / secret list, and the
- * committed vars in editor/wrangler.jsonc) and skips anything already done, so
+ * committed vars in wrangler.jsonc) and skips anything already done, so
  * re-running jumps to the first unfinished step. It runs the account commands
  * for you (deploy, the private-key secret) after a y/n; declining prints the
  * command instead.
  *
- * Non-secret config — App ID, Installation ID, Access team domain, AUD — are
- * plain **variables**, written into editor/wrangler.jsonc `vars` (safe to
- * commit; applied on deploy). The ONLY secret is the GitHub App private key: it
+ * Everything but the key is a plain **variable**, written into wrangler.jsonc's
+ * `vars` (safe to commit; applied on deploy). The ONLY secret is the GitHub App private key: it
  * is piped to wrangler straight from the .pem via shell redirection, so this
  * tool never reads it. Nothing sensitive is stored or logged.
  *
@@ -24,9 +24,10 @@ import { homedir } from "node:os";
 import { createInterface, type Interface } from "node:readline/promises";
 import { spawnSync } from "node:child_process";
 
-const ROOT = join(import.meta.dirname, "..");
-const EDITOR = join(ROOT, "editor");
+const EDITOR = join(import.meta.dirname, "..");
 const WRANGLER = join(EDITOR, "wrangler.jsonc");
+/** The site's own, when the editor is in the site's repository. */
+const SITE_WRANGLER = join(EDITOR, "..", "wrangler.jsonc");
 
 const c = {
   bold: (s: string) => `\x1b[1m${s}\x1b[0m`,
@@ -101,7 +102,7 @@ async function setVar(key: string, value: string) {
     WRANGLER,
     text.replace(new RegExp(`("${key}":\\s*)"[^"]*"`), `$1"${value}"`),
   );
-  ok(`set var ${key} in editor/wrangler.jsonc`);
+  ok(`set var ${key} in wrangler.jsonc`);
 }
 
 // ---- live checks (account) --------------------------------------------------
@@ -119,6 +120,8 @@ function secretList(): string | null {
 
 const ID = /^\d{5,}$/;
 const REPO = /^[\w.-]+\/[\w.-]+$/;
+const BRANCH = /^[\w./-]+$/;
+const WORKER = /^[a-z0-9][a-z0-9-]*$/;
 // Accept the domain with or without scheme/trailing slash (Custom Pages shows
 // it as https://yourteam.cloudflareaccess.com); we store the bare host.
 const TEAM = /^(https?:\/\/)?[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com\/?$/i;
@@ -126,7 +129,7 @@ const AUD = /^[a-f0-9]{64}$/i;
 
 const CHECKLIST = [
   "1. wrangler login (auto-detected)",
-  "2. Site repo slug (auto-detected from the git remote) → GH_REPO var",
+  "2. The site: its repository, branch, and Worker → vars",
   "3. GitHub App (browser) → App ID + Installation ID become vars",
   "4. Cloudflare Access app (browser) → team domain + AUD become vars",
   "5. Deploy the webpress-edit Worker (auto; applies the vars)",
@@ -146,38 +149,71 @@ async function stepLogin(): Promise<boolean> {
     return true;
   }
   todo("Log in to Cloudflare");
-  return confirmRun("bunx wrangler login", ROOT);
+  return confirmRun("bunx wrangler login");
 }
 
-async function stepRepoVar(): Promise<void> {
+async function stepSiteVars(): Promise<void> {
   const t = await readWrangler();
   if (getVar(t, "GH_REPO")) {
-    ok(`site repo var set (GH_REPO: ${getVar(t, "GH_REPO")})`);
+    ok(
+      `site: ${getVar(t, "GH_REPO")}, branch ${getVar(t, "PRODUCTION_BRANCH")}, Worker ${getVar(t, "SITE_WORKER")}`,
+    );
     return;
   }
-  todo("Point the editor at the site's GitHub repo (GH_REPO)");
-  // Best source of truth: this checkout's own origin remote.
-  const remote = sh("git remote get-url origin", { cwd: ROOT, capture: true });
-  const derived =
-    remote.code === 0
-      ? (remote.out.match(
-          /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\s*$/,
-        )?.[1] ?? "")
-      : "";
-  const repo = await askValue("GitHub repo", REPO, "OWNER/REPO", derived);
+  todo("Say which site this edits");
+  const git = (args: string) => {
+    const r = sh(`git ${args}`, { cwd: EDITOR, capture: true });
+    return r.code === 0 ? r.out.trim() : "";
+  };
+  const remote = git("remote get-url origin").match(
+    /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/,
+  );
+  const siteConfig = await readFile(SITE_WRANGLER, "utf8").catch(() => "");
+
+  const branch = await askValue(
+    "Branch the live site is built from",
+    BRANCH,
+    "a branch name",
+    git("symbolic-ref --short refs/remotes/origin/HEAD").replace(
+      /^origin\//,
+      "",
+    ) || getVar(t, "PRODUCTION_BRANCH"),
+  );
+  await setVar("PRODUCTION_BRANCH", branch);
+  const worker = await askValue(
+    "Worker that serves the site",
+    WORKER,
+    "its name in Cloudflare",
+    siteConfig.match(/"name":\s*"([^"]*)"/)?.[1] ?? getVar(t, "SITE_WORKER"),
+  );
+  await setVar("SITE_WORKER", worker);
+  const subdomain = await askValue(
+    "Your account's <name>.workers.dev",
+    WORKER,
+    "only if the editor will have its own domain; Enter to skip",
+    getVar(t, "WORKERS_SUBDOMAIN"),
+  );
+  if (subdomain) await setVar("WORKERS_SUBDOMAIN", subdomain);
+  // Last, since it's what says this step is done.
+  const repo = await askValue(
+    "GitHub repository",
+    REPO,
+    "owner/name",
+    remote?.[1] ?? "",
+  );
   if (repo) await setVar("GH_REPO", repo);
 }
 
 async function stepGithubVars(): Promise<void> {
   const t = await readWrangler();
-  const repo = getVar(t, "GH_REPO") || "OWNER/REPO (your site repo)";
+  const repo = getVar(t, "GH_REPO") || "the site's repository";
   if (getVar(t, "GH_APP_ID") && getVar(t, "GH_INSTALLATION_ID")) {
     ok("GitHub App vars set (GH_APP_ID, GH_INSTALLATION_ID)");
     return;
   }
   todo("Create + install the GitHub App (browser)");
   console.log(
-    "   https://github.com/settings/apps/new — Name webpress-edit, Webhook off,",
+    "   https://github.com/settings/apps/new — any name, Webhook off,",
   );
   console.log(
     `   Contents R/W + Pull requests R/W + Metadata R; install on ${repo};`,
@@ -221,14 +257,9 @@ async function stepAccessVars(): Promise<void> {
   console.log("      will use (Google, GitHub, Microsoft, …); attach the");
   console.log("      'WebPress editors' policy.");
   console.log(
-    "   Set BOTH values below: the editor verifies the Access JWT against them,",
+    "   The editor checks every request against BOTH values below, and refuses",
   );
-  console.log(
-    "   which is the actual auth boundary. Without them it trusts the injected",
-  );
-  console.log(
-    "   email header unverified — only safe for local dev, NOT an exposed deploy.",
-  );
+  console.log("   everyone until they're set.");
   console.log(
     c.dim(
       "   Team domain: Settings → 'Team name and domain'. AUD: the app's Overview.",
@@ -253,7 +284,7 @@ async function stepAccessVars(): Promise<void> {
 
 async function stepDeploy(): Promise<void> {
   todo("Deploy the webpress-edit Worker (creates it + applies the vars)");
-  await confirmRun("bunx wrangler deploy");
+  await confirmRun("bun run deploy");
 }
 
 async function stepKeySecret(): Promise<void> {
@@ -299,16 +330,14 @@ async function stepKeySecret(): Promise<void> {
       ),
     );
     console.log(
-      c.dim(
-        "     (cd editor) bunx wrangler secret put GH_PRIVATE_KEY < key.pkcs8.pem",
-      ),
+      c.dim("     bunx wrangler secret put GH_PRIVATE_KEY < key.pkcs8.pem"),
     );
   }
 }
 
 async function stepVerify(): Promise<void> {
   todo("Redeploy + verify");
-  await confirmRun("bunx wrangler deploy");
+  await confirmRun("bun run deploy");
   console.log(
     c.dim(
       "   Open the editor URL — you should hit Access login, then the editor.",
@@ -325,7 +354,7 @@ if (!process.stdin.isTTY) {
     c.dim("(non-interactive: checklist only; run in a terminal to execute)\n"),
   );
   for (const line of CHECKLIST) console.log(`  ▢ ${line}`);
-  console.log(c.dim("\n  bun run setup:editor\n"));
+  console.log(c.dim("\n  bun run setup\n"));
   process.exit(0);
 }
 
@@ -333,7 +362,7 @@ rl = createInterface({ input: process.stdin, output: process.stdout });
 console.log(c.dim("Detecting current state…"));
 
 if (await stepLogin()) {
-  await stepRepoVar();
+  await stepSiteVars();
   await stepGithubVars();
   await stepAccessVars();
   await stepDeploy();

@@ -142,12 +142,13 @@ events.
 
 ## Engine, site, and editor
 
-The repo is a Bun workspace of two packages:
+The repo is a Bun workspace of three packages:
 
-| Package         | Folder      | What it holds                                                                         |
-| --------------- | ----------- | ------------------------------------------------------------------------------------- |
-| `webpress`      | `webpress/` | The engine: the kernel and the bundled plugins. Imports nothing from the site by path |
-| `webpress-site` | `/`         | The starter site: content, theme (`app/`), plugin list, migration and check scripts   |
+| Package            | Folder      | What it holds                                                                                       |
+| ------------------ | ----------- | --------------------------------------------------------------------------------------------------- |
+| `webpress`         | `webpress/` | The engine: the kernel and the bundled plugins. Imports nothing from the site by path               |
+| `webpress-site`    | `/`         | The starter site: content, theme (`app/`), plugin list, migration and check scripts                 |
+| `@webpress/editor` | `editor/`   | The in-browser editor. Edits any WebPress site over GitHub's API, and never imports the site's code |
 
 A site calls the engine from four places: `scripts/build-content.ts`
 (`webpress/build`), `app/routes.ts` (`webpress/routes`), `vite.config.ts`
@@ -241,8 +242,8 @@ Cloudflare secrets.
   in a content file. Canonical links (`pageMeta()` in `app/lib/site.ts`) use
   the same form.
 - `workers_dev: true`: production is also served on
-  `webpress.<subdomain>.workers.dev`, which the editor uses to find the live
-  site (`liveOrigin()` in `editor/web/app.tsx`).
+  `webpress.<subdomain>.workers.dev`, which the editor links to as the live
+  site (`editor/src/preview-urls.ts`).
 - `preview_urls: true` and `previews: {}`: branches get Previews with the same
   settings as production. `wrangler preview` needs the block, even empty.
 
@@ -392,12 +393,20 @@ link, and social cards.
 ## The editor
 
 `editor/` is a second, separate Worker (`webpress-edit`): a small API that
-authenticates as a GitHub App plus a static SPA with WYSIWYG (Milkdown) and
-raw (Monaco) modes. Editors get a per-user draft branch, live preview via the
-branch's Workers Build, and a one-click "publish" that opens a PR. Access is
-gated by Cloudflare Access. `bun run setup:editor` walks through the
-one-time setup (GitHub App, secrets, Access policy). See
-[editor/README.md](editor/README.md).
+commits as a GitHub App, and a page with rich text (Milkdown) and Markdown
+(Monaco) modes. Each person gets a draft branch of their own, with a preview from
+Workers Builds, and "Send for review" opens a pull request. Cloudflare Access
+decides who can sign in. `bun run setup:editor` walks through the one-time setup.
+
+The editor reads a site through its repository, so it needs only two things from
+one:
+
+- The content layout described in [Content pipeline](#content-pipeline).
+- `webpress.editor.json` at the root, which lists the files the editor may
+  change, and the addresses that code serves rather than content (so that links
+  to them don't look broken).
+
+See [editor/README.md](editor/README.md).
 
 ## Provenance
 

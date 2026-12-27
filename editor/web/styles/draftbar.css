@@ -1,0 +1,33 @@
+/*
+ * The draft bar: how many files are drafted, preview, publish, and discard.
+ */
+
+.draftbar {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.45rem 1rem;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+  flex: 0 0 auto;
+}
+.draftbar code {
+  font-size: 0.8rem;
+}
+.draftbar button {
+  font: inherit;
+  font-size: 0.85rem;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 6px;
+  padding: 0.25rem 0.7rem;
+  cursor: pointer;
+}
+.draftbar button.danger {
+  background: transparent;
+  border-color: var(--bad);
+  color: var(--bad);
+}

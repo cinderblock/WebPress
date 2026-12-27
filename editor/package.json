@@ -1,0 +1,41 @@
+{
+  "name": "@webpress/editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The WebPress editor: edit a site's Markdown in the browser, and commit it to the site's repository.",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cinderblock/WebPress.git",
+    "directory": "editor"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "deploy": "bun run build && wrangler deploy",
+    "setup": "bun scripts/setup.ts",
+    "test": "playwright test",
+    "test:unit": "bun test src web",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@milkdown/crepe": "^7.25.0",
+    "@monaco-editor/react": "^4.7.0",
+    "gray-matter": "^4.0.3",
+    "monaco-editor": "^0.58.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "webpress": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "wrangler": "^4.172.1"
+  }
+}

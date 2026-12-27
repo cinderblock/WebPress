@@ -5,7 +5,7 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import matter from "gray-matter";
+import { readFrontmatter } from "./frontmatter";
 import type { Renderer } from "./markdown";
 import { canonicalPath } from "./paths";
 import type { RawDoc } from "./types";
@@ -40,14 +40,15 @@ export async function readDocs(
   const files = entries.filter((f) => f.endsWith(".md")).sort();
   const docs = await Promise.all(
     files.map(async (file) => {
-      const parsed = matter(await readFile(join(root, file), "utf8"));
-      const data = parsed.data as Record<string, unknown>;
+      const { data, content } = readFrontmatter(
+        await readFile(join(root, file), "utf8"),
+      );
       // One place for every collection: "/about/" in a file means "/about".
       if (typeof data.path === "string") data.path = canonicalPath(data.path);
       return {
         file,
         data,
-        html: await render(parsed.content.trim()),
+        html: await render(content),
       };
     }),
   );
