@@ -97,7 +97,7 @@ const post = (action: string, body: unknown, who?: string) =>
   );
 
 const ABOUT = "content/pages/about.md";
-const DRAFT = "draft/jane/master";
+const DRAFT = "draft/jane-d15ef5/master";
 async function edit(path: string, body: string, who?: string) {
   const item = await get("item", { path });
   return post(
@@ -169,7 +169,7 @@ describe("who gets in", () => {
       status: 503,
       body: {
         ok: false,
-        missing: ["GH_APP_ID", "CF_ACCESS_TEAM_DOMAIN", "CF_ACCESS_AUD"],
+        missing: ["CF_ACCESS_TEAM_DOMAIN", "CF_ACCESS_AUD", "GH_APP_ID"],
       },
     });
   });
@@ -180,6 +180,7 @@ describe("who gets in", () => {
         id: `site-${repos}`,
         origin: "https://club.account.workers.dev",
         productionBranch: "master",
+        publish: "review",
       },
     ]);
   });
@@ -255,7 +256,7 @@ describe("saving", () => {
     expect(github.files("master")[ABOUT]).toBe(FILES[ABOUT]);
     expect(github.last(DRAFT).author?.email).toBe("jane@club.example");
     expect(body.previewUrl).toBe(
-      "https://draft-jane-master-club.account.workers.dev/",
+      "https://draft-jane-d15ef5-master-club.account.workers.dev/",
     );
     expect(await get("item", { path: ABOUT })).toMatchObject({
       body: "Hello, all.",
@@ -450,7 +451,10 @@ describe("publishing", () => {
     await edit(ABOUT, "Mine.");
     await edit("content/pages/odd-name.md", "Theirs.", "sam@club.example");
     await post("discard", {});
-    expect([...github.branches.keys()]).toEqual(["master", "draft/sam/master"]);
+    expect([...github.branches.keys()]).toEqual([
+      "master",
+      "draft/sam-f0ebc6/master",
+    ]);
     expect((await post("discard", {})).status).toBe(200);
   });
 });
@@ -475,7 +479,7 @@ describe("branches", () => {
       behind: 0,
       draft: { who: "jane", base: "master", mine: true },
     });
-    expect(by("draft/jane/theme-dark").draft.base).toBe("theme/dark");
+    expect(by("draft/jane-d15ef5/theme-dark").draft.base).toBe("theme/dark");
   });
 
   test("need a usable name that isn't taken", async () => {
@@ -483,7 +487,7 @@ describe("branches", () => {
       (await post("branch", { name, from: "master" })).status;
     expect(await make("master")).toBe(409);
     for (const name of [
-      "draft/sam/master",
+      "draft/sam-f0ebc6/master",
       "a..b",
       "-x",
       "a b",

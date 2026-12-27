@@ -1,12 +1,12 @@
 # Known issues
 
-## Two people can share a draft by accident
+## A branch can't go live from an editor that publishes directly
 
-The editor names a draft branch after the part of the email before the `@`, so `jane@one.example` and `jane@two.example` get the same `draft/jane/master`. Each sees and can discard the other's edits.
+On a site set to publish straight away, **Publish** on any branch but the live one says "Add to <branch>", and puts the draft there. Nothing in the editor then takes that branch to the live site.
 
-To reproduce: sign in to one editor as each of them, and save something as both.
+To reproduce: on such a site, save a file someone else has just changed, choose "Save mine to a new branch", and try to publish it.
 
-It matters once an editor has people from more than one email domain.
+It matters because the people on these sites have no GitHub account to merge the branch with.
 
 ## The editor's date and time fields are the browser's own
 

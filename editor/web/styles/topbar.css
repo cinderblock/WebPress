@@ -38,7 +38,16 @@
   opacity: 0.55;
   cursor: default;
 }
-#root > header .source {
+#root > header .source,
+#root > header .out {
   font-size: 0.85rem;
   color: var(--muted);
+}
+#root > header .out {
+  font-family: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
 }

@@ -12,8 +12,8 @@ test.beforeEach(({ github }) => {
   for (const name of [
     "theme/dark",
     "theme/light",
-    "draft/jane/master",
-    "draft/sam/master",
+    "draft/jane-d15ef5/master",
+    "draft/sam-f0ebc6/master",
   ])
     github.branches.set(name, master);
   github.push("theme/dark", {
@@ -67,7 +67,11 @@ test.describe("all branches", () => {
     for (const [name, link, url] of [
       ["master", "Open the live site", "club"],
       ["theme/dark", "Open preview", "theme-dark-club"],
-      ["draft/sam/master", "Open preview", "draft-sam-master-club"],
+      [
+        "draft/sam-f0ebc6/master",
+        "Open preview",
+        "draft-sam-f0ebc6-master-club",
+      ],
     ])
       await expect(
         row(page, name).getByRole("link", { name: link }),
@@ -80,11 +84,15 @@ test.describe("all branches", () => {
       "1 change ahead of master.",
     );
     await expect(row(page, "theme/light")).toContainText("The same as master.");
-    await expect(row(page, "draft/sam/master")).toContainText("Draft by sam");
-    await expect(row(page, "draft/jane/master")).toContainText("Your draft");
-    await expect(row(page, "draft/jane/master").getByRole("button")).toHaveText(
-      "Editing this draft",
+    await expect(row(page, "draft/sam-f0ebc6/master")).toContainText(
+      "Draft by sam",
     );
+    await expect(row(page, "draft/jane-d15ef5/master")).toContainText(
+      "Your draft",
+    );
+    await expect(
+      row(page, "draft/jane-d15ef5/master").getByRole("button"),
+    ).toHaveText("Editing this draft");
   });
 
   test("can be searched, and edited", async ({ page }) => {

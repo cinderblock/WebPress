@@ -1,13 +1,10 @@
-/**
- * What "Publish" does with a draft.
- *
- * One way today: open a pull request, for someone to review and merge
- * (`pull-request.ts`). Publishing straight to the live site would be another
- * `Publisher`.
- */
+/** What a site does with a draft that's ready. */
 
-import type { Git } from "../git/github";
+import type { ChangedFile, Git } from "../git/github";
 import type { Identity } from "../signin";
+import type { Site } from "../sites";
+import { live } from "./live";
+import { pullRequest } from "./pull-request";
 
 /** A draft that has been sent for review. */
 export interface Review {
@@ -18,13 +15,18 @@ export interface Review {
 export interface Publisher {
   /** The review this draft is waiting on, if it has been sent. */
   review(git: Git, draft: string, base: string): Promise<Review | null>;
+  /** @returns The review it now waits on, or null if it's done. */
   publish(args: {
     git: Git;
     draft: string;
     base: string;
     who: Identity;
-    changed: { path: string; status: string }[];
+    changed: ChangedFile[];
     previewUrl: string;
-    title?: string;
-  }): Promise<Review>;
+  }): Promise<Review | null>;
 }
+
+export const publishers: Record<Site["publish"], Publisher> = {
+  review: pullRequest,
+  live,
+};

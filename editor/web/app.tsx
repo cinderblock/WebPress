@@ -14,8 +14,10 @@ import {
 } from "react";
 import { urlForContentPath } from "../src/content/urls";
 import {
+  getInvite,
   getMe,
   SaveConflict,
+  SignedOut,
   siteApi,
   type Content,
   type Finding,
@@ -24,6 +26,7 @@ import {
   type Me,
   type SiteInfo,
   type Status,
+  whenSignedOut,
 } from "./api";
 import { AskName } from "./ask";
 import { BranchBrowser } from "./branches";
@@ -44,30 +47,151 @@ const Raw = lazy(() =>
   import("./editors/raw").then((m) => ({ default: m.Raw })),
 );
 
+// An editor behind Cloudflare Access never needs these.
+const screens = () => import("./signin/screens");
+const SignIn = lazy(() => screens().then((m) => ({ default: m.SignIn })));
+const Welcome = lazy(() => screens().then((m) => ({ default: m.Welcome })));
+const SignInAgain = lazy(() =>
+  screens().then((m) => ({ default: m.SignInAgain })),
+);
+
 /**
  * The editor's license, the AGPL, entitles everyone who uses it to its source.
  * If you change the editor, point this at your version.
  */
 const SOURCE_URL = "https://github.com/cinderblock/WebPress";
 
+/** The token in a sign-in link: `/#invite=…`. */
+const inviteToken = () =>
+  new URLSearchParams(window.location.hash.slice(1)).get("invite");
+
+const forgetInvite = () =>
+  window.history.replaceState(
+    null,
+    "",
+    window.location.pathname + window.location.search,
+  );
+
 export function App() {
   const [me, setMe] = useState<Me | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
+  const [invite, setInvite] = useState<{ token: string; name: string }>();
+  /** Something to say above the button to sign in. */
+  const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [siteId, setSiteId] = useState(() =>
+    new URLSearchParams(window.location.search).get("site"),
+  );
+
+  /** Find out who is signed in, which may be somebody else than before. */
+  async function load() {
+    try {
+      const now = await getMe();
+      if (me && me.email !== now.email) return window.location.reload();
+      setMe(now);
+      setSignedOut(false);
+      setInvite(undefined);
+      setNote("");
+      if (now.signIn === "passkey")
+        void import("./signin/client").then((m) => m.renew());
+    } catch (e) {
+      if (!(e instanceof SignedOut)) setError((e as Error).message);
+    }
+  }
+
+  const started = useRef(false);
   useEffect(() => {
-    getMe().then(setMe, (e: Error) => setError(e.message));
+    if (started.current) return;
+    started.current = true;
+    whenSignedOut(() => setSignedOut(true));
+    void (async () => {
+      const token = inviteToken();
+      if (token)
+        try {
+          const { name } = await getInvite(token);
+          return setInvite({ token, name });
+        } catch (e) {
+          // They may have followed an old link, and have a passkey already.
+          forgetInvite();
+          setNote((e as Error).message);
+        }
+      await load();
+    })();
+    // Once, when the page opens.
   }, []);
 
-  if (!me)
+  async function signOut() {
+    const client = await import("./signin/client");
+    await client.signOut();
+    setMe(null);
+    setSignedOut(true);
+  }
+
+  function pickSite(id: string) {
+    setSiteId(id);
+    // What the old address pointed at was in the other site.
+    window.history.replaceState(null, "", `?site=${encodeURIComponent(id)}`);
+  }
+
+  if (error)
     return (
-      <p className={error ? "msg err alone" : "msg alone"} role="status">
-        {error || "Loading…"}
+      <p className="msg err alone" role="alert">
+        {error}
       </p>
     );
-  if (!me.sites.length)
+  if (invite)
     return (
-      <p className="msg alone">There are no sites for {me.email} to edit.</p>
+      <Suspense>
+        <Welcome
+          {...invite}
+          onDone={() => {
+            forgetInvite();
+            void load();
+          }}
+        />
+      </Suspense>
     );
-  return <SiteEditor me={me} site={me.sites[0]} />;
+  if (!me)
+    return signedOut ? (
+      <Suspense>
+        <SignIn note={note} onDone={load} />
+      </Suspense>
+    ) : (
+      <p className="msg alone" role="status">
+        Loading…
+      </p>
+    );
+
+  const site = siteId ? me.sites.find((s) => s.id === siteId) : me.sites[0];
+  if (!site)
+    return (
+      <p className="msg alone">
+        {siteId ? (
+          <>
+            {me.email} can&rsquo;t edit a site called {siteId}.{" "}
+            <a href="/">Go to the editor</a>
+          </>
+        ) : (
+          <>There are no sites for {me.email} to edit.</>
+        )}
+      </p>
+    );
+  return (
+    <>
+      {signedOut && (
+        <Suspense>
+          <SignInAgain onDone={load} />
+        </Suspense>
+      )}
+      <SiteEditor
+        key={site.id}
+        me={me}
+        site={site}
+        onPickSite={pickSite}
+        onSignOut={signOut}
+      />
+    </>
+  );
 }
 
 interface Message {
@@ -118,7 +242,20 @@ function branchOptions(branches: string[]): PickerOption[] {
 
 const isDraft = (branch: string) => branch.startsWith("draft/");
 
-function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
+const siteOptions = (sites: SiteInfo[]): PickerOption[] =>
+  sites.map(({ id, origin }) => ({ value: id, label: new URL(origin).host }));
+
+function SiteEditor({
+  me,
+  site,
+  onPickSite,
+  onSignOut,
+}: {
+  me: Me;
+  site: SiteInfo;
+  onPickSite: (id: string) => void;
+  onSignOut: () => Promise<void>;
+}) {
   const api = useMemo(() => siteApi(site.id), [site.id]);
   const production = site.productionBranch;
 
@@ -393,6 +530,23 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
       // Edits that were just discarded shouldn't still be on the screen.
       if (open && isUnsaved()) await openFile(open.item.path);
       const { review } = await api.publish(base);
+      if (!review) {
+        // The draft is gone, and others' changes may have come in with it.
+        await openBranch(base, open?.item.path);
+        setMessage(
+          base === production
+            ? {
+                ok: true,
+                text: "Published. The live site takes a minute or two to update.",
+                link: { href: site.origin, text: "Open the site" },
+              }
+            : {
+                ok: true,
+                text: `Added to ${base}. The live site hasn't changed.`,
+              },
+        );
+        return;
+      }
       setStatus(await api.status(base));
       setMessage({
         ok: true,
@@ -424,6 +578,12 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
     [status],
   );
   const files = changed.length === 1 ? "file" : "files";
+  const [publishLabel, publishingLabel] =
+    site.publish === "review"
+      ? ["Send for review", "Sending…"]
+      : base === production
+        ? ["Publish", "Publishing…"]
+        : [`Add to ${base}`, "Adding…"];
   const { item } = open ?? {};
   const frontmatter = item?.kind === "markdown" ? item.frontmatter : null;
   const canMove = item ? urlForContentPath(item.path) !== null : false;
@@ -432,6 +592,16 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
     <>
       <header>
         <b className="brand">{listing?.name ?? "WebPress"}</b>
+        {me.sites.length > 1 && (
+          <Picker
+            className="pick--bar"
+            label="Site"
+            value={site.id}
+            options={siteOptions(me.sites)}
+            onChange={(id) => id !== site.id && leave(() => onPickSite(id))}
+            placeholder="Filter sites"
+          />
+        )}
         <Picker
           className="pick--bar"
           label="Branch"
@@ -468,6 +638,16 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
           + New
         </button>
         <span className="who">{me.email}</span>
+        {me.signIn === "passkey" && (
+          <button
+            type="button"
+            className="out"
+            onClick={() => leave(() => void during("sign-out", onSignOut))}
+            disabled={busy !== null}
+          >
+            Sign out
+          </button>
+        )}
         <a
           className="source"
           href={SOURCE_URL}
@@ -517,7 +697,7 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
               onClick={() => leave(() => void publish())}
               disabled={busy !== null}
             >
-              {busy === "publish" ? "Sending…" : "Send for review"}
+              {busy === "publish" ? publishingLabel : publishLabel}
             </button>
           )}
           <button

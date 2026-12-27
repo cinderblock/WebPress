@@ -1,4 +1,4 @@
-/** The browser's side of the Worker's API (src/index.ts and src/api.ts). */
+/** The browser's side of the Worker's API (src/worker.ts and src/api.ts). */
 
 import type { EventCategory } from "../src/api";
 import type { ItemMeta } from "../src/content/meta";
@@ -6,6 +6,8 @@ import type { NewItemInput } from "../src/content/new-item";
 import type { Finding } from "../src/content/style";
 import type { BranchDetail, ChangedFile } from "../src/git/github";
 import type { Review } from "../src/publish";
+import type { SignIn } from "../src/signin";
+import type { Site } from "../src/sites";
 
 export type { ChangedFile, EventCategory, Finding, ItemMeta, NewItemInput };
 
@@ -14,11 +16,14 @@ export interface SiteInfo {
   /** Where the live site is served, with no trailing slash. */
   origin: string;
   productionBranch: string;
+  /** Whether publishing asks for a review, or goes straight to the live site. */
+  publish: Site["publish"];
 }
 
 export interface Me {
   email: string;
   name: string;
+  signIn: SignIn["kind"];
   /** Why anyone at all can use this editor, or null when they can't. */
   unprotected: string | null;
   sites: SiteInfo[];
@@ -75,11 +80,20 @@ export interface Status {
 /** The file changed since it was opened, so it wasn't saved. */
 export class SaveConflict extends Error {}
 
+/** Nobody is signed in, and this page is where to do it. */
+export class SignedOut extends Error {}
+
+let onSignedOut = () => {};
+/** Hear about any request that fails because the session has ended. */
+export function whenSignedOut(then: () => void) {
+  onSignedOut = then;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   // Once a sign-in runs out, Cloudflare Access answers with its sign-in page on
   // another domain, which shows up here as a failed request or as HTML.
   let response: Response;
-  let data: { error?: string; conflict?: boolean };
+  let data: { error?: string; conflict?: boolean; signIn?: "passkey" };
   try {
     response = await fetch(url, init);
     data = await response.json();
@@ -90,10 +104,24 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   }
   if (response.ok) return data as T;
   const message = data.error ?? `The server answered ${response.status}.`;
+  if (data.signIn) {
+    onSignedOut();
+    throw new SignedOut(message);
+  }
   throw data.conflict ? new SaveConflict(message) : new Error(message);
 }
 
+const send = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
 export const getMe = () => request<Me>("/api/me");
+
+/** Who a sign-in link is for. Throws if it can't be used. */
+export const getInvite = (token: string) =>
+  request<{ name: string }>("/api/invite", send({ token }));
 
 /** Everything that can be done to one site. */
 export function siteApi(id: string) {
@@ -101,11 +129,7 @@ export function siteApi(id: string) {
   const get = <T>(action: string, query: Record<string, string> = {}) =>
     request<T>(`${root}/${action}?${new URLSearchParams(query)}`);
   const post = <T>(action: string, body: unknown) =>
-    request<T>(`${root}/${action}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    request<T>(`${root}/${action}`, send(body));
 
   return {
     branches: () => get<{ branches: string[] }>("branches"),
@@ -128,7 +152,8 @@ export function siteApi(id: string) {
       }>("rename", args),
     createBranch: (name: string, from: string) =>
       post<{ branch: string }>("branch", { name, from }),
-    publish: (base: string) => post<{ review: Review }>("publish", { base }),
+    publish: (base: string) =>
+      post<{ review: Review | null }>("publish", { base }),
     discard: (base: string) => post<object>("discard", { base }),
   };
 }

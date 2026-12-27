@@ -75,7 +75,7 @@ test("on another branch, nothing needs keeping off the site", async ({
   await expect(page.getByRole("switch")).toHaveCount(0);
   await page.getByRole("button", { name: "Create post" }).click();
   await expect(page.locator(".path")).toContainText("spring-plans.md");
-  const files = github.files("draft/jane/spring");
+  const files = github.files("draft/jane-d15ef5/spring");
   const path = Object.keys(files).find((p) => p.includes("spring-plans"))!;
   expect(files[path]).not.toContain("draft:");
 });

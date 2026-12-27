@@ -30,7 +30,7 @@ test("a saved page is in your draft, with a preview", async ({
   await expect(bar).toContainText("Your draft changes 1 file.");
   await expect(bar.getByRole("link", { name: "Preview" })).toHaveAttribute(
     "href",
-    "https://draft-jane-master-club.account.workers.dev/",
+    "https://draft-jane-d15ef5-master-club.account.workers.dev/",
   );
   await expect(
     page.locator("#list").getByRole("button", { name: "In your draft: About" }),
@@ -195,7 +195,9 @@ test.describe("when someone else saved first", () => {
     await page.getByLabel("Call the new branch").fill("my-version");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.locator(".msg.ok")).toContainText("my-version");
-    expect(github.files("draft/jane/my-version")[ABOUT]).toContain("Mine.");
+    expect(github.files("draft/jane-d15ef5/my-version")[ABOUT]).toContain(
+      "Mine.",
+    );
     expect(github.files("master")[ABOUT]).toContain("Theirs.");
     await expect(page.locator(".ProseMirror")).toContainText("Mine. Hello.");
   });

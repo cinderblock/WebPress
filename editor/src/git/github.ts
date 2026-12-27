@@ -466,6 +466,23 @@ export function createGitHub(env: AppEnv, site: Site) {
       }
     },
 
+    /**
+     * Move `branch` up to where `to` is. False if `branch` has something `to`
+     * doesn't.
+     */
+    async moveUp(branch: string, to: string): Promise<boolean> {
+      try {
+        await send("PATCH", `/git/refs/heads/${encPath(branch)}`, {
+          sha: await mustHead(to),
+          force: false,
+        });
+        return true;
+      } catch (e) {
+        if (hasStatus(e, 422)) return false;
+        throw e;
+      }
+    },
+
     async createBranch(branch: string, from: string): Promise<void> {
       const sha = await mustHead(from);
       try {

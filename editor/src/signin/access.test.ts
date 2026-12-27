@@ -71,6 +71,7 @@ const verify = (token: string) =>
 describe("verifyAccessJwt", () => {
   test("accepts a token signed for this editor", async () => {
     expect(await verify(await sign())).toEqual({
+      id: "jane@example.com",
       name: "jane@example.com",
       email: "jane@example.com",
     });

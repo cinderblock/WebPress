@@ -67,8 +67,49 @@ export const SITE = {
   }),
 };
 
-export const DRAFT = "draft/jane/master";
+export const DRAFT = "draft/jane-d15ef5/master";
 let repos = 0;
+
+/**
+ * Answer the page's requests with a Worker, and the Worker's with a GitHub.
+ * @returns What puts things back.
+ */
+export async function serve(
+  page: Page,
+  github: FakeGitHub,
+  answer: (request: Request) => Promise<Response>,
+): Promise<() => Promise<void>> {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = github.fetch as typeof fetch;
+  await page.route(/^[^?]*:\d+\/api\//, async (route) => {
+    const request = route.request();
+    const response = await answer(
+      new Request(request.url(), {
+        method: request.method(),
+        // With the cookies, which `headers()` leaves out.
+        headers: await request.allHeaders(),
+        body: request.postData() ?? undefined,
+      }),
+    );
+    const cookies = response.headers.getSetCookie();
+    // The page may have closed by now.
+    await route
+      .fulfill({
+        status: response.status,
+        headers: {
+          "content-type": "application/json",
+          ...(cookies.length ? { "set-cookie": cookies.join("\n") } : {}),
+        },
+        body: await response.text(),
+      })
+      .catch(() => {});
+  });
+  return async () => {
+    // A late request would otherwise go to the real GitHub.
+    await page.unrouteAll({ behavior: "wait" });
+    globalThis.fetch = realFetch;
+  };
+}
 
 export const test = base.extend<{
   /** The site's files, for a test that needs other ones. */
@@ -90,32 +131,13 @@ export const test = base.extend<{
         WORKERS_SUBDOMAIN: "account",
         REQUIRE_ACCESS: "false",
       };
-      const realFetch = globalThis.fetch;
-      globalThis.fetch = github.fetch as typeof fetch;
-      await page.route(/^[^?]*:\d+\/api\//, async (route) => {
-        const request = route.request();
-        const answer = await worker.fetch(
-          new Request(request.url(), {
-            method: request.method(),
-            headers: {
-              ...request.headers(),
-              "Cf-Access-Authenticated-User-Email": "jane@club.example",
-            },
-            body: request.postData() ?? undefined,
-          }),
-          env,
-        );
-        // The page may have closed by now.
-        await route
-          .fulfill({
-            status: answer.status,
-            contentType: "application/json",
-            body: await answer.text(),
-          })
-          .catch(() => {});
+      const stop = await serve(page, github, (request) => {
+        const who = "Cf-Access-Authenticated-User-Email";
+        request.headers.set(who, "jane@club.example");
+        return worker.fetch(request, env);
       });
       await use(github);
-      globalThis.fetch = realFetch;
+      await stop();
     },
     { auto: true },
   ],

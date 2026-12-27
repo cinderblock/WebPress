@@ -398,6 +398,10 @@ commits as a GitHub App, and a page with rich text (Milkdown) and Markdown
 Workers Builds, and "Send for review" opens a pull request. Cloudflare Access
 decides who can sign in. `bun run setup:editor` walks through the one-time setup.
 
+The same editor can also serve many sites, for people who each have their own. They
+sign in with passkeys, and publish straight to their live site. See
+[One editor for many sites](editor/README.md#one-editor-for-many-sites).
+
 The editor reads a site through its repository, so it needs only three things
 from one:
 

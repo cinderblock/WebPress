@@ -1,0 +1,38 @@
+{
+  // One editor for many sites, with a database of people and passkeys to sign
+  // in. Copy this to wrangler.shared.jsonc, and see "One editor for many sites"
+  // in the README. For an editor with one site, use wrangler.jsonc instead.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "webpress-shared-edit",
+  "main": "src/shared.ts",
+  "compatibility_date": "2026-12-09",
+  // gray-matter needs Node's Buffer.
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // One address only. Passkeys work at EDITOR_URL and nowhere else.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "edit.example.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/health"],
+  },
+  // `wrangler d1 create webpress-edit` prints the id.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "webpress-edit",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  // None of these are secret. Two secrets are set with `wrangler secret put`:
+  // GH_PRIVATE_KEY, and AUTH_SECRET (at least 32 random characters).
+  "vars": {
+    // Where the editor is served.
+    "EDITOR_URL": "https://edit.example.com",
+    // The GitHub App that commits.
+    "GH_APP_ID": "",
+  },
+}

@@ -502,7 +502,7 @@ const writes: Record<string, Action> = {
     if (!draft.changed.length)
       throw new HttpError(
         400,
-        "There are no changes to send. Save something first.",
+        "There is nothing in your draft yet. Save something first.",
       );
     const open = await ctx.publisher.review(ctx.git, draft.branch, base);
     if (open) return { review: open };

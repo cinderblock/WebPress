@@ -145,11 +145,12 @@ export async function verifyAccessJwt(
   const email =
     typeof claims.email === "string" ? claims.email.trim().toLowerCase() : "";
   if (!email) throw new HttpError(403, "Access token has no email.");
-  return { name: email, email };
+  return { id: email, name: email, email };
 }
 
 export function accessSignIn(env: AccessEnv): SignIn {
   return {
+    kind: "access",
     unprotected: enforcing(env) ? null : 'REQUIRE_ACCESS is set to "false"',
 
     async identify(request) {
@@ -157,7 +158,7 @@ export function accessSignIn(env: AccessEnv): SignIn {
         const email =
           request.headers.get("Cf-Access-Authenticated-User-Email") ||
           "editor@localhost";
-        return { name: email, email };
+        return { id: email, name: email, email };
       }
 
       const missing = missingAccessVars(env);

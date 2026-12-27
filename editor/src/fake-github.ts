@@ -140,6 +140,8 @@ export class FakeGitHub {
         return this.branches.delete(m[0])
           ? new Response(null, { status: 204 })
           : missing();
+      if (!this.ancestors(body.sha).has(this.branches.get(m[0])!))
+        return json({ message: "Update is not a fast forward" }, 422);
       this.branches.set(m[0], body.sha);
       return json({});
     }

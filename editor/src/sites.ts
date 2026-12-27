@@ -3,8 +3,7 @@
  *
  * The editor always works from a list. An editor deployed for one site has a
  * list of one, read from its own variables (`sitesFromEnv`). A shared editor
- * would read the list, and who may edit what, from a database: another
- * `SiteList`, with nothing else changed.
+ * reads the list, and who may edit what, from a database (db/sites.ts).
  */
 
 import { HttpError } from "./errors";
@@ -19,10 +18,14 @@ export interface Site {
   installationId: string;
   /** The branch the live site is built from. */
   productionBranch: string;
+  /** Where the live site is served, with no trailing slash. */
+  origin: string;
   /** The name of the Cloudflare Worker that serves the site. */
   worker: string;
   /** Where that Worker's account serves Workers: "<subdomain>.workers.dev". */
   workersHost: string;
+  /** Whether a draft waits for someone's review, or goes straight to the site. */
+  publish: "review" | "live";
 }
 
 export interface SiteList {
@@ -96,8 +99,10 @@ export function sitesFromEnv(env: SiteEnv, requestUrl: string): SiteList {
           repo,
           installationId: env.GH_INSTALLATION_ID!,
           productionBranch: env.PRODUCTION_BRANCH!,
+          origin: `https://${env.SITE_WORKER}.${workersHost}`,
           worker: env.SITE_WORKER!,
           workersHost,
+          publish: "review",
         },
       ];
     },

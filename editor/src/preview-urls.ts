@@ -2,17 +2,16 @@
  * Where a branch of a site can be read.
  *
  * The site is a Worker on Workers Builds: the production branch deploys to the
- * Worker's own hostname, and every other branch gets a preview at
+ * live site, and every other branch gets a preview at
  * `<branch>-<worker>.<subdomain>.workers.dev`.
  */
 
 import type { Site } from "./sites";
 
-type Hosted = Pick<Site, "worker" | "workersHost" | "productionBranch">;
-
-/** The live site, with no trailing slash. */
-export const siteOrigin = (site: Hosted) =>
-  `https://${site.worker}.${site.workersHost}`;
+type Hosted = Pick<
+  Site,
+  "origin" | "worker" | "workersHost" | "productionBranch"
+>;
 
 /** Cloudflare's form of a branch name: lowercase, hyphens for the rest. */
 export const branchAlias = (branch: string) =>
@@ -27,5 +26,5 @@ export const branchAlias = (branch: string) =>
  */
 export const branchUrl = (site: Hosted, branch: string) =>
   branch === site.productionBranch
-    ? `${siteOrigin(site)}/`
+    ? `${site.origin}/`
     : `https://${branchAlias(branch)}-${site.worker}.${site.workersHost}/`;
