@@ -1,19 +1,17 @@
 /** What someone sees before they're signed in, on an editor with passkeys. */
 
 import { useState, type ReactNode } from "react";
-import { acceptInvite, signIn } from "./client";
+import { acceptInvite, HasPasskey, signIn } from "./client";
 
 /** A button that signs in, with what went wrong if it didn't. */
 function Action({
   className,
   label,
   work,
-  onDone,
 }: {
   className?: string;
   label: string;
   work: () => Promise<void>;
-  onDone: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,7 +26,6 @@ function Action({
           setError("");
           try {
             await work();
-            onDone();
           } catch (e) {
             setError((e as Error).message);
           } finally {
@@ -73,12 +70,11 @@ export const SignIn = ({
     <Action
       className="primary"
       label="Sign in with your passkey"
-      work={signIn}
-      onDone={onDone}
+      work={() => signIn().then(onDone)}
     />
     <p className="hint">
-      First time here, or on a new device? Ask whoever set up your site for a
-      sign-in link.
+      First time here, or no passkey on this device? Ask whoever set up your
+      site for a sign-in link.
     </p>
   </Screen>
 );
@@ -87,10 +83,13 @@ export const Welcome = ({
   name,
   token,
   onDone,
+  onHasPasskey,
 }: {
   name: string;
   token: string;
   onDone: () => void;
+  /** They don't need the link: this device can sign them in. */
+  onHasPasskey: (note: string) => void;
 }) => (
   <Screen title={`Hi, ${name}`}>
     <p>
@@ -101,11 +100,19 @@ export const Welcome = ({
     <Action
       className="primary"
       label="Create your passkey"
-      work={() => acceptInvite(token)}
-      onDone={onDone}
+      work={async () => {
+        try {
+          await acceptInvite(token);
+          onDone();
+        } catch (e) {
+          if (!(e instanceof HasPasskey)) throw e;
+          onHasPasskey(e.message);
+        }
+      }}
     />
     <p className="hint">
-      The link you followed works once. After that, open this page and sign in.
+      The link you followed works once. After that, go to{" "}
+      <b>{window.location.host}</b> and sign in.
     </p>
   </Screen>
 );
@@ -117,6 +124,6 @@ export const SignInAgain = ({ onDone }: { onDone: () => void }) => (
       <b>You&rsquo;ve been signed out.</b> Anything you haven&rsquo;t saved is
       still here. Sign in, then save it.
     </span>
-    <Action label="Sign in" work={signIn} onDone={onDone} />
+    <Action label="Sign in" work={() => signIn().then(onDone)} />
   </div>
 );

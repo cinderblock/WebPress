@@ -128,7 +128,7 @@ async function appJwt(env: AppEnv): Promise<string> {
   if (pem.includes("BEGIN RSA PRIVATE KEY"))
     throw new HttpError(
       503,
-      "GH_PRIVATE_KEY must be PKCS#8. Run `bun run setup:editor` again, which converts it.",
+      "GH_PRIVATE_KEY must be PKCS#8. The editor's README has the command that converts it.",
     );
   const key = await crypto.subtle.importKey(
     "pkcs8",
@@ -478,7 +478,9 @@ export function createGitHub(env: AppEnv, site: Site) {
         });
         return true;
       } catch (e) {
-        if (hasStatus(e, 422)) return false;
+        // A branch with protection rules answers 422 too.
+        if (hasStatus(e, 422) && /fast forward/i.test((e as Error).message))
+          return false;
         throw e;
       }
     },

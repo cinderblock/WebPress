@@ -36,7 +36,7 @@ version on a new branch.
 | **For**        | A club or an organization  | Several people, each with their own site |
 | **Signing in** | Cloudflare Access          | Passkeys, made from a link you send      |
 | **Publishing** | A pull request, for review | Straight to the live site, or a review   |
-| **The list**   | Variables                  | A D1 database                            |
+| **Sites**      | Variables                  | A D1 database                            |
 | **Its config** | `wrangler.jsonc`           | `wrangler.shared.jsonc`                  |
 | **Its Worker** | `src/index.ts`             | `src/shared.ts`                          |
 
@@ -96,17 +96,23 @@ If the editor has a domain of its own, turn off its workers.dev address, and set
    in the config.
 3. Create a GitHub App with read and write access to Contents and Pull requests.
    Put its id in `GH_APP_ID`, and install it on the sites' repositories, and only
-   those.
+   those. The number at the end of the installation's address on GitHub is what
+   `--installation` takes below.
 4. Deploy with `bun run deploy:shared`, which also brings the database up to date.
-5. Set the two secrets, each with
-   `bunx wrangler secret put <name> --config wrangler.shared.jsonc`:
-   `GH_PRIVATE_KEY`, in PKCS#8 form, and `AUTH_SECRET`, which signs the cookies
-   (`openssl rand -base64 32` makes one).
+5. Set the two secrets. `GH_PRIVATE_KEY` is the App's key, converted from the form
+   GitHub gives it in (PKCS#1) to PKCS#8. `AUTH_SECRET` signs the cookies.
+
+   ```sh
+   openssl pkcs8 -topk8 -nocrypt -in key.pem \
+     | bunx wrangler secret put GH_PRIVATE_KEY --config wrangler.shared.jsonc
+   openssl rand -base64 32 \
+     | bunx wrangler secret put AUTH_SECRET --config wrangler.shared.jsonc
+   ```
 
 `/health` answers 200 once nothing is missing, and names what is until then.
 
-`wrangler.shared.jsonc` has nothing secret in it. If your copy of WebPress is
-public, you may still want to keep it somewhere else, and pass `--config`.
+`wrangler.shared.jsonc` has nothing secret in it, but it does say where your
+editor is. If your copy of WebPress is public, you may not want to commit it.
 
 ### Sites and people
 
@@ -137,8 +143,8 @@ one that doesn't, invite them again.
 Commits are in the name and email you give, so use an email they don't mind having
 in the repository's history.
 
-Sites publish straight to the live site. For one that needs a review first, add
-`--publish review`.
+Publishing goes straight to the live site. For a site that needs a review first, add
+`--publish review`. If the live branch isn't `master`, add `--branch <name>`.
 
 ## Security
 

@@ -51,7 +51,7 @@ async function invited(d1: D1Database, token: string) {
 }
 
 const BAD_INVITE =
-  "This link has expired, or was already used. Ask whoever sent it for a new one.";
+  "This link has expired or was already used. If you've made a passkey, sign in with it. Otherwise, ask whoever sent the link for a new one.";
 
 function createAuth(env: PasskeyEnv) {
   const db = drizzle(env.DB!);

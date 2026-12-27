@@ -18,11 +18,14 @@ const CANCELLED = new Set([
   "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",
 ]);
 
+/** The device a link was opened on can already sign its person in. */
+export class HasPasskey extends Error {}
+
 function check(error: Failure | null, cancelled: string, refused: string) {
   if (!error) return;
   if (error.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED")
-    throw new Error(
-      "This device already has your passkey. Open the editor without the link, and sign in.",
+    throw new HasPasskey(
+      "This device already has your passkey. Sign in with it instead.",
     );
   if (CANCELLED.has(error.code ?? "")) throw new Error(cancelled);
   if (error.code === "BAD_INVITE") throw new Error(error.message);
@@ -44,17 +47,17 @@ export async function signIn(): Promise<void> {
 
 /** Make a passkey for whoever the invite is for, and sign them in. */
 export async function acceptInvite(token: string): Promise<void> {
+  const cancelled = "No passkey was made. Try again when you're ready.";
+  const refused =
+    "That didn't work. Try again, or open the link on another device.";
   // Otherwise the passkey would be for whoever used this browser last.
-  await signOut();
+  const { error: staying } = await auth.signOut();
+  check(staying as Failure | null, cancelled, refused);
   const { error } = await auth.passkey.addPasskey({
     context: token,
     createSession: true,
   });
-  check(
-    error as Failure | null,
-    "No passkey was made. Try again when you're ready.",
-    "That didn't work. Try again, or open the link on another device.",
-  );
+  check(error as Failure | null, cancelled, refused);
 }
 
 export async function signOut(): Promise<void> {

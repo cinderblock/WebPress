@@ -184,6 +184,31 @@ test("a used link says so, and leads to signing in", async ({
   await expect(who(page)).toHaveText(JANE);
 });
 
+test("a second link on the same device leads to signing in", async ({
+  page,
+  invite,
+}) => {
+  await join(page, await invite(JANE, ["jane"]));
+  await page.goto("about:blank");
+  await page.goto(await invite(JANE));
+  await button(page, "Create your passkey").click();
+  await expect(page.getByRole("alert")).toContainText("already has your");
+  expect(page.url()).not.toContain("invite");
+  await button(page, "Sign in with your passkey").click();
+  await expect(who(page)).toHaveText(JANE);
+});
+
+test("someone with no sites is told, and can sign out", async ({
+  page,
+  invite,
+}) => {
+  await page.goto(await invite(JANE));
+  await button(page, "Create your passkey").click();
+  await expect(page.locator(".door")).toContainText("no site to edit yet");
+  await button(page, "Sign out").click();
+  await expect(button(page, "Sign in with your passkey")).toBeVisible();
+});
+
 test("a link is for one person, whoever used the browser last", async ({
   page,
   invite,
@@ -309,7 +334,9 @@ test("someone with two sites picks one, and keeps their edits", async ({
   await expect(picker).toContainText("sam.example");
 
   await page.goto("/?site=nowhere");
-  await expect(page.locator(".msg")).toContainText("nowhere");
+  await expect(page.locator(".door")).toContainText("nowhere");
+  await page.getByRole("link", { name: "Go to your sites" }).click();
+  await expect(picker).toContainText("jane.example");
 });
 
 test("someone with one site isn't asked which", async ({ page, invite }) => {

@@ -186,7 +186,10 @@ export function planRename(
   wanted: string,
 ): { path: string; url: string; slug: string } {
   const slug = slugify(wanted);
-  if (!slug) throw new InvalidNewItem("The new address needs at least one letter or number.");
+  if (!slug)
+    throw new InvalidNewItem(
+      "The new address needs at least one letter or number.",
+    );
   const last = /[^/]+\.md$/;
 
   const plan = (() => {

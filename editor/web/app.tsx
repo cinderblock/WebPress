@@ -148,6 +148,12 @@ export function App() {
             forgetInvite();
             void load();
           }}
+          onHasPasskey={(why) => {
+            forgetInvite();
+            setInvite(undefined);
+            setNote(why);
+            setSignedOut(true);
+          }}
         />
       </Suspense>
     );
@@ -165,16 +171,31 @@ export function App() {
   const site = siteId ? me.sites.find((s) => s.id === siteId) : me.sites[0];
   if (!site)
     return (
-      <p className="msg alone">
-        {siteId ? (
-          <>
-            {me.email} can&rsquo;t edit a site called {siteId}.{" "}
-            <a href="/">Go to the editor</a>
-          </>
+      <div className="door">
+        {me.sites.length ? (
+          <p>
+            You&rsquo;re signed in as {me.email}, who can&rsquo;t edit &ldquo;
+            {siteId}&rdquo;.{" "}
+            <a href="/">
+              {me.sites.length > 1 ? "Go to your sites" : "Go to your site"}
+            </a>
+          </p>
         ) : (
-          <>There are no sites for {me.email} to edit.</>
+          <p>
+            You&rsquo;re signed in as {me.email}, and have no site to edit yet.
+            Ask whoever runs the editor to add yours.
+          </p>
         )}
-      </p>
+        {me.signIn === "passkey" && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => signOut().catch((e: Error) => setError(e.message))}
+          >
+            Sign out
+          </button>
+        )}
+      </div>
     );
   return (
     <>
@@ -796,7 +817,10 @@ function SiteEditor({
             />
           ) : !open || !item || !listing ? (
             <p className="empty">
-              {listing ? "Choose something to edit." : "Loading…"}
+              {listing
+                ? "Choose something to edit."
+                : // Whatever went wrong is below.
+                  message?.ok !== false && "Loading…"}
             </p>
           ) : (
             <>
