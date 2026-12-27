@@ -31,6 +31,15 @@ describe("expandSeries", () => {
     expect(got.every((e) => !("recurrence" in e))).toBe(true);
   });
 
+  test("an event that runs past midnight ends the next day, each time", () => {
+    const late = { ...SERIES, end: "2026-08-16 01:00:00" };
+    const got = expandSeries(late, "2026-08-01", "2026-10-31");
+    expect(got.map((e) => [e.start, e.end])).toEqual([
+      ["2026-08-15 14:00:00", "2026-08-16 01:00:00"],
+      ["2026-10-17 14:00:00", "2026-10-18 01:00:00"],
+    ]);
+  });
+
   test("leaves a one-off event as it is", () => {
     const { recurrence: _, ...oneOff } = SERIES;
     expect(expandSeries(oneOff, "2026-08-01", "2026-10-31")).toEqual([oneOff]);

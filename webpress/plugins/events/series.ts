@@ -12,6 +12,9 @@
 
 import { occurrences, type Recurrence } from "./recurrence";
 
+const DAY_MS = 86_400_000;
+const dayMs = (s: string) => Date.parse(`${s.slice(0, 10)}T00:00:00Z`);
+
 /** Expand a doc's frontmatter into one object per date in [from, to]. */
 export function expandSeries(
   data: Record<string, unknown>,
@@ -26,6 +29,8 @@ export function expandSeries(
   if (!start) throw new Error(`${path} repeats, so it needs a start`);
   const end = String(data.end ?? start);
   const timeOf = (s: string) => s.slice(10); // keeps the separator before it
+  // 1 for an event that runs past midnight.
+  const nights = (dayMs(end) - dayMs(start)) / DAY_MS;
 
   return occurrences(recurrence as Recurrence, start, from, to).map((date) => ({
     ...event,
@@ -33,6 +38,8 @@ export function expandSeries(
     id: `${data.id}-${date}`,
     path: `${path}/${date}`,
     start: date + timeOf(start),
-    end: date + timeOf(end),
+    end:
+      new Date(dayMs(date) + nights * DAY_MS).toISOString().slice(0, 10) +
+      timeOf(end),
   }));
 }
