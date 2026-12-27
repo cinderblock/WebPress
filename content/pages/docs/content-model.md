@@ -30,6 +30,10 @@ New content is a new file, so two people adding content never touch the same fil
 
 Content migrated from WordPress keeps its original numeric `id` and URL `path`, so old links keep working. For content you author directly, any unique id works — pick the next free number.
 
+## Drafts
+
+Add `draft: true` to a page, post, or event to keep it out of the published site. It gets no address, and no list mentions it. Remove the line, or set it to `false`, to publish.
+
 ## Recurring events
 
 A recurring series is **one file**, not hundreds of pre-generated instances. Add a `recurrence:` block with an iCalendar rule:

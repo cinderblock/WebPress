@@ -18,7 +18,13 @@ export const siteDirs = (root: string) => ({
 });
 export type SiteDirs = ReturnType<typeof siteDirs>;
 
-/** Read + parse every .md under `<contentDir>/<dir>`. Missing dir → no docs. */
+/**
+ * Read + parse every .md under `<contentDir>/<dir>`. Missing dir → no docs.
+ *
+ * A file marked `draft: true` is left out, so nothing in the published site
+ * shows it exists. Two files with one `id` are an error: ids key lists and
+ * calendar entries.
+ */
 export async function readDocs(
   contentDir: string,
   dir: string,
@@ -32,7 +38,7 @@ export async function readDocs(
     return [];
   }
   const files = entries.filter((f) => f.endsWith(".md")).sort();
-  return Promise.all(
+  const docs = await Promise.all(
     files.map(async (file) => {
       const parsed = matter(await readFile(join(root, file), "utf8"));
       const data = parsed.data as Record<string, unknown>;
@@ -45,6 +51,19 @@ export async function readDocs(
       };
     }),
   );
+
+  const published = docs.filter((doc) => doc.data.draft !== true);
+  const byId = new Map<unknown, string>();
+  for (const { data, file } of published) {
+    if (data.id === undefined) continue;
+    const other = byId.get(data.id);
+    if (other)
+      throw new Error(
+        `${dir}/${file} and ${dir}/${other} both have id ${data.id}`,
+      );
+    byId.set(data.id, file);
+  }
+  return published;
 }
 
 export const stripHtml = (s: string) =>
