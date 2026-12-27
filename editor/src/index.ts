@@ -16,7 +16,7 @@ import {
   serializeMarkdown,
   validBranchName,
 } from "./content/serialize";
-import { fixText, lintText, type StyleRule } from "./content/lint";
+import { fixText, lintText, type StyleRule } from "../../webpress/lint";
 import { authenticate, AuthError } from "./auth";
 
 export interface Env {

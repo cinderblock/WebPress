@@ -47,7 +47,6 @@ editor/
   src/git/github.ts     # GitHub App auth + REST/GraphQL (read/write/branch/commit/compare/PR/titles)
   src/content/
     serialize.ts        # parse/serialize .md + slug/branch helpers (host-agnostic)
-    lint.ts             # style-rule engine (shared with scripts/lint-content.ts)
   web/                  # the editor SPA (React)
     app.tsx             # shell: base picker, draft bar, publish/discard, save
     filelist.tsx        # grouped content browser
@@ -95,3 +94,8 @@ Secrets are set with `wrangler secret put …` (never committed). The git host i
 selected by the `GIT_HOST` var (`github` today; a `gitlab` adapter is the
 planned alternative); only the adapter + credential differ — identity, drafts,
 publish, and Access are host-agnostic.
+
+## License
+
+[GNU AGPL, version 3 only](LICENSE), unlike the rest of the repo, which is MIT.
+See [License](../README.md#license) in the main README.

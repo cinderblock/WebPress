@@ -2,7 +2,7 @@
  * Content style linting — shared by the editor Worker (warnings at save) and
  * scripts/lint-content.ts (CLI / CI).
  *
- * Rules live in content/config/style-rules.json — chapter-owned data, not
+ * Rules live in content/config/style-rules.json — site-owned data, not
  * code — so adding a check (an accented place name, an inclusivity rule) is a
  * content edit, not a deploy.
  *
@@ -59,7 +59,10 @@ export function lintText(text: string, rules: StyleRule[]): LintFinding[] {
       let re: RegExp;
       try {
         const flags = rule.flags ?? "";
-        re = new RegExp(rule.pattern, flags.includes("g") ? flags : flags + "g");
+        re = new RegExp(
+          rule.pattern,
+          flags.includes("g") ? flags : flags + "g",
+        );
       } catch {
         continue; // bad pattern in the rules file — skip, don't crash saves
       }

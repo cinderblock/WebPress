@@ -1,6 +1,6 @@
 /**
  * Content style linter (CLI / CI). Rules: content/config/style-rules.json;
- * engine shared with the editor Worker (editor/src/content/lint.ts), which
+ * engine shared with the editor Worker (webpress/lint.ts), which
  * surfaces the same findings at save time.
  *
  * Usage:
@@ -10,7 +10,7 @@
 
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fixText, lintText, type StyleRule } from "../editor/src/content/lint";
+import { fixText, lintText, type StyleRule } from "../webpress/lint";
 
 const CONTENT = join(import.meta.dirname, "..", "content");
 const FIX = process.argv.includes("--fix");

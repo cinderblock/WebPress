@@ -1,6 +1,7 @@
 {
   "name": "webpress",
   "private": true,
+  "license": "MIT AND AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "bun run build:content && react-router dev",

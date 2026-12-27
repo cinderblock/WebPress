@@ -380,3 +380,15 @@ one-time setup (GitHub App, secrets, Access policy). See
 
 Extracted from the [svdsa.org rebuild](https://github.com/cinderblock/svdsa.org),
 where this engine first replaced a live WordPress + The Events Calendar site.
+
+## License
+
+- **Everything outside `editor/`** (the engine, plugins, theme, starter content,
+  and scripts) is under the [MIT license](LICENSE). Your site, its design, and
+  its content are yours to license as you like.
+- **`editor/`** is under the [GNU AGPL, version 3 only](editor/LICENSE). If you
+  modify the editor and let others use it over a network, you must offer them
+  your modified source.
+
+Code in `editor/` may import from the rest of the repo, but nothing outside
+`editor/` may import from it: that would bring AGPL code into MIT code.
