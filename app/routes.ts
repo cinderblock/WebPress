@@ -6,6 +6,6 @@
 
 import type { RouteConfig } from "@react-router/dev/routes";
 import config from "../webpress.config";
-import { collectRoutes } from "../webpress/routes";
+import { collectRoutes } from "webpress/routes";
 
-export default collectRoutes(config) satisfies RouteConfig;
+export default collectRoutes(config, import.meta.dirname) satisfies RouteConfig;

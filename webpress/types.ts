@@ -77,7 +77,7 @@ export interface PluginRoute {
   path?: string;
   /** Register as the index (`/`) route. */
   index?: boolean;
-  /** Component file, relative to the repo root. */
+  /** Component file: absolute (see `filesNextTo`), or relative to the site root. */
   file: string;
   /** Literal URLs to prerender for this route. */
   prerender?: string[];
@@ -93,7 +93,7 @@ export interface DocumentSource {
   collection: string;
   /** Generated JSON file holding those records (defaults to `<collection>.json`). */
   file?: string;
-  /** Component file, relative to the repo root. */
+  /** Component file: absolute (see `filesNextTo`), or relative to the site root. */
   component: string;
 }
 
@@ -106,7 +106,7 @@ export interface DocumentSource {
 export interface SectionSource {
   /** Theme slot to render into. Defaults to "home". */
   slot?: string;
-  /** Component file, relative to the repo root. */
+  /** Component file: absolute (see `filesNextTo`), or relative to the site root. */
   component: string;
   /** Ascending sort within the slot. Defaults to 100. */
   order?: number;

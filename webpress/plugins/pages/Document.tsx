@@ -1,5 +1,5 @@
 import { Prose } from "~/components/Prose";
-import type { DocumentRecord } from "../../webpress/documents";
+import type { DocumentRecord } from "../../documents";
 
 /** Renders one page, resolved by the kernel's document route. */
 export default function PageDocument({ doc }: { doc: DocumentRecord }) {

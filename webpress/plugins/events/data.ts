@@ -6,9 +6,9 @@
  * route, so descriptions never load on an index page.
  */
 
-import eventsFullData from "../../content/generated/events-full.json";
-import eventsUpcomingData from "../../content/generated/events-upcoming.json";
-import { canonicalPath } from "../../webpress/paths";
+import eventsFullData from "~site/content/generated/events-full.json";
+import eventsUpcomingData from "~site/content/generated/events-upcoming.json";
+import { canonicalPath } from "../../paths";
 import type { EventFull, EventSlim } from "./types";
 
 export const upcomingEvents = eventsUpcomingData as EventSlim[];

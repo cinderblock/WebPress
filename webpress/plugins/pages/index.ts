@@ -6,9 +6,12 @@
  * kernel's catch-all route.
  */
 
-import { canonicalPath } from "../../webpress/paths";
-import type { WebPressPlugin } from "../../webpress/types";
+import { canonicalPath } from "../../paths";
+import { filesNextTo } from "../../config";
+import type { WebPressPlugin } from "../../types";
 import type { Page } from "./types";
+
+const here = filesNextTo(import.meta.url);
 
 export interface PagesOptions {
   /** Paths owned by a purpose-built route, so they aren't double-listed. */
@@ -53,9 +56,7 @@ export function pages(options: PagesOptions = {}): WebPressPlugin {
       },
     ],
 
-    documents: [
-      { collection: "pages", component: "plugins/pages/Document.tsx" },
-    ],
+    documents: [{ collection: "pages", component: here("./Document.tsx") }],
   };
 }
 

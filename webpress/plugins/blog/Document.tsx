@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { Prose } from "~/components/Prose";
 import { shortDate } from "~/lib/format";
-import type { DocumentRecord } from "../../webpress/documents";
+import type { DocumentRecord } from "../../documents";
 import type { Post } from "./types";
 
 /** Renders one post, resolved by the kernel's document route. */

@@ -5,7 +5,7 @@
  * over every path the rest of the build produced.
  */
 
-import type { WebPressPlugin } from "../../webpress/types";
+import type { WebPressPlugin } from "../../types";
 
 export interface SitemapOptions {
   /** Emit robots.txt alongside the sitemap. */

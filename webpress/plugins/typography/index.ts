@@ -15,7 +15,7 @@
  */
 
 import remarkSmartypants from "remark-smartypants";
-import type { WebPressPlugin } from "../../webpress/types";
+import type { WebPressPlugin } from "../../types";
 
 export interface TypographyOptions {
   /** Convert straight quotes to curly. */

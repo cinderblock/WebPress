@@ -12,7 +12,7 @@
 
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { MEDIA } from "../webpress/media";
+import { MEDIA } from "./media-policy";
 
 export interface ArchiveGap {
   path: string;

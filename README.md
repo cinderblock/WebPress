@@ -113,8 +113,9 @@ Comment out `events()` and the calendar route, every event detail page, the
 home-page events strip, and the event URLs in the sitemap all disappear —
 no other file changes.
 
-Plugins are typed TS modules in `plugins/<name>/`, each self-contained (build
-hooks _and_ its route components). The model is Astro integrations, not
+Plugins are typed TS modules, each self-contained (build hooks _and_ its route
+components). The bundled ones are in `webpress/plugins/<name>/`; a site can keep
+its own anywhere and import it in `webpress.config.ts`. The model is Astro integrations, not
 WordPress hooks: explicit registration, no runtime discovery, no hook-name
 strings — so everything is type-checked and tree-shaken, and installing a
 plugin is a reviewable diff.
@@ -135,18 +136,40 @@ whole plugin.
 Because markdown rendering is remark/rehype, a plugin can carry existing
 remark/rehype plugins along and inherit that whole ecosystem.
 
-The kernel (`webpress/`) owns the content loader, build orchestrator, markdown
-pipeline, theme shell, and the catch-all document route. It knows nothing
-about pages, posts, or events.
+The kernel (`webpress/*.ts`) owns the content loader, build orchestrator,
+markdown pipeline, and route assembly. It knows nothing about pages, posts, or
+events.
+
+## Engine, site, and editor
+
+The repo is a Bun workspace of two packages:
+
+| Package         | Folder      | What it holds                                                                         |
+| --------------- | ----------- | ------------------------------------------------------------------------------------- |
+| `webpress`      | `webpress/` | The engine: the kernel and the bundled plugins. Imports nothing from the site by path |
+| `webpress-site` | `/`         | The starter site: content, theme (`app/`), plugin list, migration and check scripts   |
+
+A site calls the engine from four places: `scripts/build-content.ts`
+(`webpress/build`), `app/routes.ts` (`webpress/routes`), `vite.config.ts`
+(`webpress/vite`), and `webpress.config.ts` (`webpress/config` and the plugins).
+
+Plugin components do need two things from the site: its generated data and its
+theme. They import those through aliases, `~site/` for the site's root and `~/`
+for `app/`, set by `webpress/vite` and by `paths` in the site's `tsconfig.json`.
+The bundled plugins expect the theme to have `~/components/Prose`,
+`~/lib/format`, `~/lib/site`, and `~/lib/useNow`.
+
+The engine isn't on npm yet. It's TypeScript source, which works as a workspace
+package but would need a compile step to be installed from a registry.
 
 ## Routes
 
 | Path        | Owner                     | Notes                                                |
 | ----------- | ------------------------- | ---------------------------------------------------- |
 | `/`         | theme (`routes/home.tsx`) | Hero + features, then plugin-contributed sections    |
-| `/blog`     | `plugins/blog`            | Post index                                           |
-| `/calendar` | `plugins/events`          | Client-side filter + search over upcoming events     |
-| `/event/*`  | `plugins/events`          | Event detail pages (incl. expanded series instances) |
+| `/blog`     | `webpress/plugins/blog`   | Post index                                           |
+| `/calendar` | `webpress/plugins/events` | Client-side filter + search over upcoming events     |
+| `/event/*`  | `webpress/plugins/events` | Event detail pages (incl. expanded series instances) |
 | `*`         | kernel document route     | Any registered document by pathname; 404 otherwise   |
 
 `app/routes.ts` assembles these from the plugin list, and the build writes the

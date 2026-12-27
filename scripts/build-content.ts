@@ -5,7 +5,8 @@
  * list and hands it over.
  */
 
+import { join } from "node:path";
 import config from "../webpress.config";
-import { build } from "../webpress/build";
+import { build } from "webpress/build";
 
-await build(config);
+await build(config, join(import.meta.dirname, ".."));

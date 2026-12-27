@@ -10,8 +10,9 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { MEDIA, needsResize, targetSize, type MediaPolicy } from "./media";
-import { optimizeImage } from "../scripts/fetch-media";
+import { needsResize, targetSize, type MediaPolicy } from "webpress/media";
+import { optimizeImage } from "./fetch-media";
+import { MEDIA } from "./media-policy";
 
 const POLICY: MediaPolicy = {
   maxDimension: 2000,

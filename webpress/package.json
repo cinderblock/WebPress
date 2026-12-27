@@ -1,0 +1,52 @@
+{
+  "name": "webpress",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The WebPress engine: Markdown content and plugins in, a static React Router site out.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cinderblock/WebPress.git",
+    "directory": "webpress"
+  },
+  "type": "module",
+  "exports": {
+    "./build": "./build.ts",
+    "./config": "./config.ts",
+    "./content": "./content.ts",
+    "./derivative": "./derivative.ts",
+    "./documents": "./documents.ts",
+    "./lint": "./lint.ts",
+    "./markdown": "./markdown.ts",
+    "./media": "./media.ts",
+    "./paths": "./paths.ts",
+    "./routes": "./routes.ts",
+    "./sections": "./sections.ts",
+    "./types": "./types.ts",
+    "./vite": {
+      "types": "./vite.d.ts",
+      "default": "./vite.js"
+    },
+    "./plugins/*": "./plugins/*/index.ts"
+  },
+  "dependencies": {
+    "gray-matter": "^4.0.3",
+    "rehype-raw": "^7.0.0",
+    "rehype-stringify": "^10.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "remark-smartypants": "^3.1.0",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.2.0"
+  },
+  "devDependencies": {
+    "@types/hast": "^3.0.5"
+  },
+  "peerDependencies": {
+    "@react-router/dev": "^8.5.4",
+    "react": "^19.3.1",
+    "react-router": "^8.5.4",
+    "vite": "^8.4.2"
+  }
+}

@@ -10,7 +10,7 @@
 import type { MetaFunction } from "react-router";
 import { Link, useLocation } from "react-router";
 import { documentSources } from "../../content/generated/documents";
-import { resolveDocument } from "../../webpress/documents";
+import { resolveDocument } from "webpress/documents";
 import { SITE, pageMeta } from "~/lib/site";
 
 export const meta: MetaFunction = ({ location }) => {

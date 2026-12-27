@@ -11,9 +11,12 @@
  * slim/full output, and prerendered paths.
  */
 
-import type { WebPressPlugin } from "../../webpress/types";
+import { filesNextTo } from "../../config";
+import type { WebPressPlugin } from "../../types";
 import { expandSeries } from "./expand-recurring";
 import type { EventFull, EventSlim, Venue } from "./types";
+
+const here = filesNextTo(import.meta.url);
 
 export interface EventsOptions {
   /** URL of the calendar index. */
@@ -105,16 +108,16 @@ export function events(options: EventsOptions = {}): WebPressPlugin {
     routes: [
       {
         path: calendarPath.replace(/^\//, ""),
-        file: "plugins/events/Calendar.tsx",
+        file: here("./Calendar.tsx"),
         prerender: [calendarPath],
       },
       // Event detail pages are their own route rather than documents: their
       // records aren't page-shaped (no `html` field, lots of metadata) and
       // they all live under one URL prefix.
-      { path: "event/*", file: "plugins/events/Detail.tsx" },
+      { path: "event/*", file: here("./Detail.tsx") },
     ],
 
-    sections: [{ component: "plugins/events/HomeSection.tsx", order: 20 }],
+    sections: [{ component: here("./HomeSection.tsx"), order: 20 }],
   };
 }
 

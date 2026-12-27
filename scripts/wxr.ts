@@ -23,7 +23,7 @@
 import { XMLParser } from "fast-xml-parser";
 import matter from "gray-matter";
 import { fixText } from "./check-chars";
-import { canonicalPath } from "../webpress/paths";
+import { canonicalPath } from "webpress/paths";
 import { htmlToMarkdown, looksLikeHtml } from "./html-to-md";
 
 export interface WxrItem {

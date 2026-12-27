@@ -10,16 +10,21 @@ import type { Renderer } from "./markdown";
 import { canonicalPath } from "./paths";
 import type { RawDoc } from "./types";
 
-export const CONTENT_DIR = join(import.meta.dirname, "..", "content");
-export const GENERATED_DIR = join(CONTENT_DIR, "generated");
-export const ROOT_DIR = join(import.meta.dirname, "..");
+/** Where a site keeps things, from its root folder. */
+export const siteDirs = (root: string) => ({
+  root,
+  content: join(root, "content"),
+  generated: join(root, "content", "generated"),
+});
+export type SiteDirs = ReturnType<typeof siteDirs>;
 
-/** Read + parse every .md under content/<dir>. Missing dir → no docs. */
+/** Read + parse every .md under `<contentDir>/<dir>`. Missing dir → no docs. */
 export async function readDocs(
+  contentDir: string,
   dir: string,
   render: Renderer,
 ): Promise<RawDoc[]> {
-  const root = join(CONTENT_DIR, dir);
+  const root = join(contentDir, dir);
   let entries: string[] = [];
   try {
     entries = (await readdir(root, { recursive: true })) as string[];

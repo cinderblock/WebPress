@@ -10,7 +10,7 @@
 
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fixText, lintText, type StyleRule } from "../webpress/lint";
+import { fixText, lintText, type StyleRule } from "webpress/lint";
 
 const CONTENT = join(import.meta.dirname, "..", "content");
 const FIX = process.argv.includes("--fix");

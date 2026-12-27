@@ -9,7 +9,7 @@
  */
 
 import { index, route, type RouteConfigEntry } from "@react-router/dev/routes";
-import { toAppRelative } from "./config";
+import { pathFrom, rootOf } from "./config";
 import type { WebPressConfig } from "./types";
 
 /** The theme's landing page — part of the site, not a plugin. */
@@ -20,12 +20,16 @@ const DOCUMENT_ROUTE = "routes/document.tsx";
 /** URLs the kernel always prerenders, regardless of plugins. */
 export const KERNEL_PATHS = ["/"];
 
-export function collectRoutes(config: WebPressConfig): RouteConfigEntry[] {
+/** @param appDir The site's `app/` directory, which route files are named from. */
+export function collectRoutes(
+  config: WebPressConfig,
+  appDir: string,
+): RouteConfigEntry[] {
   const entries: RouteConfigEntry[] = [index(HOME_ROUTE)];
 
   for (const plugin of config.plugins) {
     for (const r of plugin.routes ?? []) {
-      const file = toAppRelative(r.file);
+      const file = pathFrom(appDir, rootOf(appDir), r.file);
       if (r.index) {
         entries.push(index(file));
       } else if (r.path) {

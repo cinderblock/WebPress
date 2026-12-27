@@ -16,7 +16,8 @@
     "verbatimModuleSyntax": true,
     "rootDirs": [".", "./.react-router/types"],
     "paths": {
-      "~/*": ["./app/*"]
+      "~/*": ["./app/*"],
+      "~site/*": ["./*"]
     }
   }
 }

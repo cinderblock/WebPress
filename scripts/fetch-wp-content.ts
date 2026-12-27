@@ -44,7 +44,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import matter from "gray-matter";
 import { fixText } from "./check-chars";
-import { canonicalPath } from "../webpress/paths";
+import { canonicalPath } from "webpress/paths";
 import { htmlToMarkdown, looksLikeHtml } from "./html-to-md";
 
 const args = process.argv.slice(2);

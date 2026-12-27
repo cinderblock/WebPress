@@ -2,7 +2,7 @@ import type { MetaFunction } from "react-router";
 import { Link } from "react-router";
 import { SITE, pageMeta } from "~/lib/site";
 import { sections } from "../../content/generated/sections";
-import { sectionsFor } from "../../webpress/sections";
+import { sectionsFor } from "webpress/sections";
 
 export const meta: MetaFunction = () =>
   pageMeta({

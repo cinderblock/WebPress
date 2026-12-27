@@ -7,11 +7,11 @@
  */
 
 import { defineConfig } from "./webpress/config";
-import blog from "./plugins/blog";
-import events from "./plugins/events";
-import pages from "./plugins/pages";
-import sitemap from "./plugins/sitemap";
-import typography from "./plugins/typography";
+import blog from "webpress/plugins/blog";
+import events from "webpress/plugins/events";
+import pages from "webpress/plugins/pages";
+import sitemap from "webpress/plugins/sitemap";
+import typography from "webpress/plugins/typography";
 
 export default defineConfig({
   plugins: [

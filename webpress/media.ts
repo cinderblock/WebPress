@@ -15,8 +15,6 @@
  * content/config/media.json, not a flag someone remembers to pass.
  */
 
-import policy from "../content/config/media.json";
-
 export interface ArchivePolicy {
   /**
    * Keep untouched originals. Downscaling is irreversible, and for an upload
@@ -47,14 +45,12 @@ export interface MediaPolicy {
   archive: ArchivePolicy;
 }
 
-export const MEDIA: MediaPolicy = policy as MediaPolicy;
-
 /** Does this image need resizing under the policy? */
 export function needsResize(
   width: number,
   height: number,
   bytes: number,
-  media: MediaPolicy = MEDIA,
+  media: MediaPolicy,
 ): boolean {
   const ONE_MIB = 1048576;
   return Math.max(width, height) > media.maxDimension || bytes > ONE_MIB;
@@ -64,7 +60,7 @@ export function needsResize(
 export function targetSize(
   width: number,
   height: number,
-  media: MediaPolicy = MEDIA,
+  media: MediaPolicy,
 ): { width: number; height: number } {
   const longest = Math.max(width, height);
   if (longest <= media.maxDimension) return { width, height };

@@ -8,8 +8,8 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { createRenderer } from "../webpress/markdown";
-import typography from "../plugins/typography";
+import { createRenderer } from "webpress/markdown";
+import typography from "webpress/plugins/typography";
 import { fixText } from "./check-chars";
 
 const ch = (code: number) => String.fromCodePoint(code);

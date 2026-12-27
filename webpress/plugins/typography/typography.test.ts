@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { createRenderer } from "../../webpress/markdown";
+import { createRenderer } from "../../markdown";
 import typography from "./index";
 
 const ch = (code: number) => String.fromCodePoint(code);

@@ -15,8 +15,8 @@
 
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { derivativeKey, hashBytes } from "../webpress/derivative";
-import { MEDIA } from "../webpress/media";
+import { derivativeKey, hashBytes } from "webpress/derivative";
+import { MEDIA } from "./media-policy";
 import {
   collectAssets,
   collectReferencedAssets,

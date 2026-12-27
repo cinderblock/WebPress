@@ -11,7 +11,7 @@ import type { MetaDescriptor } from "react-router";
 import siteData from "../../content/config/site.json";
 import socialsData from "../../content/config/socials.json";
 import navData from "../../content/config/navigation.json";
-import { canonicalPath } from "../../webpress/paths";
+import { canonicalPath } from "webpress/paths";
 
 export interface SiteInfo {
   name: string;

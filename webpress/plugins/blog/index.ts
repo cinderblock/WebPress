@@ -7,8 +7,11 @@
  * and a slim index (metadata only) so list pages stay light.
  */
 
-import type { WebPressPlugin } from "../../webpress/types";
+import { filesNextTo } from "../../config";
+import type { WebPressPlugin } from "../../types";
 import type { Post, PostIndex } from "./types";
+
+const here = filesNextTo(import.meta.url);
 
 export interface BlogOptions {
   /** URL of the post index. */
@@ -67,19 +70,17 @@ export function blog(options: BlogOptions = {}): WebPressPlugin {
       },
     ],
 
-    documents: [
-      { collection: "posts", component: "plugins/blog/Document.tsx" },
-    ],
+    documents: [{ collection: "posts", component: here("./Document.tsx") }],
 
     routes: [
       {
         path: indexPath.replace(/^\//, ""),
-        file: "plugins/blog/BlogIndex.tsx",
+        file: here("./BlogIndex.tsx"),
         prerender: [indexPath],
       },
     ],
 
-    sections: [{ component: "plugins/blog/HomeSection.tsx", order: 30 }],
+    sections: [{ component: here("./HomeSection.tsx"), order: 30 }],
   };
 }
 
