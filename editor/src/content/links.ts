@@ -113,8 +113,8 @@ export function checkLinks(
         column: link.column,
         match: link.url,
         message: upload
-          ? `The site doesn't have ${link.url}. It's an upload from WordPress that hasn't been added.`
-          : `The site has no page at ${link.url}.`,
+          ? `The site doesn't have ${link.url}, an old WordPress upload. Remove the link, or ask whoever runs the site to add the file.`
+          : `The site has no page at ${link.url}. Check the link for a typo.`,
       },
     ];
   });

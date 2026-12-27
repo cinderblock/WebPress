@@ -61,7 +61,10 @@ function text(input: Input, name: string): string {
 function branch(input: Input, name: string): string {
   const value = input[name];
   if (!validBranchName(value))
-    throw new HttpError(400, "That isn't a usable branch name.");
+    throw new HttpError(
+      400,
+      "That branch name can't be used. Use letters, numbers, and hyphens, with no spaces.",
+    );
   return value;
 }
 
@@ -497,7 +500,10 @@ const writes: Record<string, Action> = {
     const base = branch(input, "base");
     const draft = await draftOf(ctx, base);
     if (!draft.changed.length)
-      throw new HttpError(400, "There are no changes to publish.");
+      throw new HttpError(
+        400,
+        "There are no changes to send. Save something first.",
+      );
     const open = await ctx.publisher.review(ctx.git, draft.branch, base);
     if (open) return { review: open };
     return {

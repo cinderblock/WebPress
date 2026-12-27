@@ -19,6 +19,7 @@ type FieldKind =
   | "list"
   | "text"
   | "number"
+  | "place"
   | "recurrence";
 
 export type FieldValue = string | boolean | Recurrence | null;
@@ -50,6 +51,7 @@ const LABELS: Record<string, string> = {
   start: "Starts",
   tags: "Tags",
   timezone: "Time zone",
+  venue: "Place",
   virtualUrl: "Online link",
   website: "Website",
 };
@@ -71,6 +73,11 @@ function fromPicker(picked: string, original: string): string {
   return picked.replace("T", original.includes("T") ? "T" : " ") + seconds;
 }
 
+/** A venue as the form for a new event writes it. */
+const isJustName = (value: unknown): value is { name: string } =>
+  JSON.stringify(Object.keys(Object(value))) === '["name"]' &&
+  typeof (value as { name: unknown }).name === "string";
+
 function fieldFor(key: string, value: unknown): Omit<FieldSpec, "advanced"> {
   if (key === "recurrence")
     return {
@@ -91,7 +98,10 @@ function fieldFor(key: string, value: unknown): Omit<FieldSpec, "advanced"> {
     return { key, kind: "number", initial: `${value}` };
   if (Array.isArray(value) && value.every((x) => typeof x === "string"))
     return { key, kind: "list", initial: value.join(", ") };
-  // Anything else, such as a venue, can be seen here and edited in git.
+  if (key === "venue" && isJustName(value))
+    return { key, kind: "place", initial: value.name };
+  // Anything else, such as a venue with an address, can be seen here and edited
+  // in git.
   return { key, kind: "readonly", initial: JSON.stringify(value) };
 }
 
@@ -127,7 +137,11 @@ export function buildFrontmatter(
     const value = values[key];
     if (value === undefined || value === initial) continue;
     if (kind === "recurrence" && value === null) delete out[key];
-    else if (kind === "datetime")
+    else if (kind === "place") {
+      const name = String(value).trim();
+      if (name) out[key] = { name };
+      else delete out[key];
+    } else if (kind === "datetime")
       out[key] = fromPicker(String(value), String(original[key]));
     else if (kind === "list")
       out[key] = String(value)
@@ -165,20 +179,23 @@ export function FrontmatterForm({
   const field = (s: FieldSpec) => {
     const label = LABELS[s.key] ?? s.key;
     const value = valueOf(s);
-    if (s.kind === "readonly" || s.kind === "switch")
+    if (s.kind === "readonly")
       return (
         <div key={s.key} className="fmField">
-          <span aria-hidden={s.kind === "switch"}>{label}</span>
-          {s.kind === "switch" ? (
-            <Switch
-              label={label}
-              on={value === true}
-              onChange={(on) => onChange(s.key, on)}
-            />
-          ) : (
-            <span className="ro">{String(value)}</span>
-          )}
+          <span>{label}</span>
+          <span className="ro">{String(value)}</span>
         </div>
+      );
+    if (s.kind === "switch")
+      return (
+        <label key={s.key} className="fmField">
+          <span aria-hidden="true">{label}</span>
+          <Switch
+            label={label}
+            on={value === true}
+            onChange={(on) => onChange(s.key, on)}
+          />
+        </label>
       );
     return (
       <label key={s.key} className="fmField">

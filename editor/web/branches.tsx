@@ -117,7 +117,10 @@ export function BranchBrowser({
           <Branch
             key={b.name}
             branch={b}
-            current={b.name === base}
+            current={
+              b.name === base ||
+              (b.draft?.mine === true && b.draft.base === base)
+            }
             production={production}
             onPick={pick}
           />
@@ -140,6 +143,14 @@ export function BranchBrowser({
       </form>
     </dialog>
   );
+}
+
+/** "2 changes ahead of master, 1 behind." */
+function distance({ ahead, behind }: BranchInfo, from: string): string | null {
+  const count = (n: number) => `${n} ${n === 1 ? "change" : "changes"}`;
+  if (ahead)
+    return `${count(ahead)} ahead of ${from}${behind ? `, ${behind} behind` : ""}.`;
+  return behind ? `${count(behind)} behind ${from}.` : null;
 }
 
 function Branch({
@@ -186,9 +197,7 @@ function Branch({
       <p className="br__meta">
         {b.draft && `Draft of ${b.draft.base}. `}
         {!b.isProduction &&
-          (b.ahead || b.behind
-            ? `${b.ahead} ahead of ${production}, ${b.behind} behind.`
-            : `The same as ${production}.`)}
+          (distance(b, production) ?? `The same as ${production}.`)}
       </p>
       <div className="br__actions">
         <a
@@ -216,7 +225,9 @@ function Branch({
           onClick={() => onPick(target)}
         >
           {current
-            ? "Editing this"
+            ? b.draft
+              ? "Editing this draft"
+              : "Editing this"
             : b.draft?.mine
               ? "Continue your draft"
               : "Edit this branch"}

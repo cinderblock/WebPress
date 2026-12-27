@@ -390,6 +390,8 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
 
   const publish = () =>
     during("publish", async () => {
+      // Edits that were just discarded shouldn't still be on the screen.
+      if (open && isUnsaved()) await openFile(open.item.path);
       const { review } = await api.publish(base);
       setStatus(await api.status(base));
       setMessage({
@@ -403,7 +405,10 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
     during("discard", async () => {
       await api.discard(base);
       await openBranch(base);
-      setMessage({ ok: true, text: "Your draft is gone." });
+      setMessage({
+        ok: true,
+        text: "Draft discarded. The live site hasn't changed.",
+      });
     });
 
   function switchMode(mode: Open["mode"]) {
@@ -485,9 +490,10 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
 
       {me.unprotected && (
         <div className="alarm" role="alert">
-          <b>Anyone who finds this editor can change the site</b>, because{" "}
-          {me.unprotected}. That&rsquo;s only meant for running it on your own
-          computer.
+          <b>
+            Sign-in is off, so anyone who finds this editor can change the site.
+          </b>{" "}
+          {me.unprotected}, which is only for running it on your own computer.
         </div>
       )}
 
@@ -506,7 +512,11 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
               In review: pull request #{status!.review.number} ↗
             </a>
           ) : (
-            <button type="button" onClick={publish} disabled={busy !== null}>
+            <button
+              type="button"
+              onClick={() => leave(() => void publish())}
+              disabled={busy !== null}
+            >
               {busy === "publish" ? "Sending…" : "Send for review"}
             </button>
           )}
@@ -581,7 +591,7 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
                   leaving();
                 }}
               >
-                Lose the changes
+                Discard changes
               </button>
               <button type="button" onClick={() => setLeaving(null)}>
                 Keep editing
@@ -636,7 +646,7 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
 
               {asking === "address" && (
                 <AskName
-                  question={`Change the end of ${String(frontmatter?.path)} to`}
+                  question={`Change the end of ${frontmatter?.path ?? urlForContentPath(item.path)} to`}
                   initial={urlForContentPath(item.path)!.split("/").pop()!}
                   action={busy === "address" ? "Moving…" : "Move"}
                   busy={busy !== null}
@@ -689,7 +699,7 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
                     onClick={() => void openFile(item.path)}
                     disabled={busy !== null}
                   >
-                    Use the newer one
+                    Discard mine and use the newer one
                   </button>
                   <button
                     type="button"
@@ -781,11 +791,13 @@ function SiteEditor({ me, site }: { me: Me; site: SiteInfo }) {
             </p>
           )}
           {findings.length > 0 && (
-            <ul className="lint" aria-label="Problems found">
+            <ul className="lint" aria-label="Problems to check">
               {findings.map((f, i) => (
                 <li key={i} className={f.level}>
-                  {f.line === null ? "In the details" : `Line ${f.line}`}:{" "}
-                  {f.message}
+                  {f.line === null
+                    ? "In the details"
+                    : `Line ${f.line} of the Markdown`}
+                  : {f.message}
                 </li>
               ))}
             </ul>

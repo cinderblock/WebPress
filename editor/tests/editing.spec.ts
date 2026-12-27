@@ -148,7 +148,7 @@ test.describe("unsaved changes", () => {
   });
 
   test("can be dropped", async ({ page, github }) => {
-    await page.getByRole("button", { name: "Lose the changes" }).click();
+    await page.getByRole("button", { name: "Discard changes" }).click();
     await expect(page.getByLabel(title, { exact: true })).toHaveValue("Chess");
     expect(github.branches.has(DRAFT)).toBe(false);
   });
@@ -181,7 +181,9 @@ test.describe("when someone else saved first", () => {
   });
 
   test("you can take theirs", async ({ page }) => {
-    await page.getByRole("button", { name: "Use the newer one" }).click();
+    await page
+      .getByRole("button", { name: "Discard mine and use the newer one" })
+      .click();
     await expect(page.locator(".ProseMirror")).toContainText("Theirs.");
     await expect(page.locator(".ask")).toHaveCount(0);
   });
@@ -229,14 +231,30 @@ test("sending for review, then discarding", async ({ page, github }) => {
   await page.getByRole("button", { name: "Discard draft" }).click();
   expect(github.branches.has(DRAFT)).toBe(true);
   await page.getByRole("button", { name: "Discard it" }).click();
-  await expect(page.locator(".msg.ok")).toContainText("Your draft is gone.");
+  await expect(page.locator(".msg.ok")).toContainText("Draft discarded.");
   expect(github.branches.has(DRAFT)).toBe(false);
   await expect(page.locator(".draftbar")).toHaveCount(0);
+});
+
+test("unsaved edits aren't left out of a review unnoticed", async ({
+  page,
+  github,
+}) => {
+  await openFile(page, "About us");
+  await type(page, "First. ");
+  await save(page);
+  await type(page, "Second. ");
+  await page.getByRole("button", { name: "Send for review" }).click();
+  expect(github.pulls).toHaveLength(0);
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.locator(".draftbar")).toContainText("pull request #1");
+  expect(github.files(DRAFT)[ABOUT]).toContain("Second. First. Hello.");
+  await expect(page.locator(".ProseMirror")).toContainText("Second. First.");
 });
 
 test("an editor that anyone could use says so", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("alert")).toContainText(
-    "Anyone who finds this editor can change the site",
+    "anyone who finds this editor can change the site",
   );
 });

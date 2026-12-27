@@ -25,6 +25,9 @@
   .path {
     flex-wrap: wrap;
   }
+  .rec__preview ol {
+    columns: 1;
+  }
   /* The rich-text editor leaves wide margins for handles to drag with, which
      take a mouse. */
   .pane .wysiwyg .milkdown .ProseMirror {

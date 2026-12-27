@@ -70,7 +70,7 @@ export function Wizard({
   const [isVirtual, setIsVirtual] = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
   const [summary, setSummary] = useState("");
-  const [draft, setDraft] = useState(base === production);
+  const [draft, setDraft] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -210,14 +210,14 @@ export function Wizard({
             <span>Place (optional)</span>
             <input value={venue} onChange={(e) => setVenue(e.target.value)} />
           </label>
-          <div className="wiz__check">
+          <label className="wiz__check">
             <Switch
               label="People can join online"
               on={isVirtual}
               onChange={setIsVirtual}
             />
             <span aria-hidden="true">People can join online</span>
-          </div>
+          </label>
         </>
       )}
 
@@ -259,16 +259,16 @@ export function Wizard({
       )}
 
       {base === production && (
-        <div className="wiz__check">
+        <label className="wiz__check">
           <Switch label="Keep off the site" on={draft} onChange={setDraft} />
           <span>
             <span aria-hidden="true">Keep off the site</span>
             <span className="wiz__hint">
-              It won&rsquo;t appear on the site, even after you publish, until
-              you turn this off.
+              It won&rsquo;t appear on the site, even once your changes are
+              approved, until you turn this off.
             </span>
           </span>
-        </div>
+        </label>
       )}
 
       {url ? (

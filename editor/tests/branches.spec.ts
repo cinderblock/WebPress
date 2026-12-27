@@ -77,11 +77,14 @@ test.describe("all branches", () => {
   test("each says what sets it apart", async ({ page }) => {
     await expect(row(page, "master")).toContainText("Live site");
     await expect(row(page, "theme/dark")).toContainText(
-      "1 ahead of master, 0 behind.",
+      "1 change ahead of master.",
     );
     await expect(row(page, "theme/light")).toContainText("The same as master.");
     await expect(row(page, "draft/sam/master")).toContainText("Draft by sam");
     await expect(row(page, "draft/jane/master")).toContainText("Your draft");
+    await expect(row(page, "draft/jane/master").getByRole("button")).toHaveText(
+      "Editing this draft",
+    );
   });
 
   test("can be searched, and edited", async ({ page }) => {

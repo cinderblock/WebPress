@@ -120,9 +120,15 @@ bun run test        # in a browser
 bun run typecheck
 ```
 
-For `wrangler dev`, put `REQUIRE_ACCESS=false` and `GH_PRIVATE_KEY` in
-`.dev.vars`, which git ignores. It commits to the real repository, so point
-`GH_REPO` at one you can experiment on.
+`wrangler dev` needs `bun run build` to have run once, and everything in `vars`
+except the two for Cloudflare Access. Put these in `.dev.vars`, which git
+ignores:
+
+- `REQUIRE_ACCESS=false`.
+- `WORKERS_SUBDOMAIN`, since the editor can't work it out from `localhost`.
+- `GH_PRIVATE_KEY`, in PKCS#8 form (`setup` prints the command that converts it).
+- `GH_REPO`, set to a repository you can experiment on: the editor commits to it
+  for real.
 
 ## License
 

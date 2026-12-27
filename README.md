@@ -398,10 +398,12 @@ commits as a GitHub App, and a page with rich text (Milkdown) and Markdown
 Workers Builds, and "Send for review" opens a pull request. Cloudflare Access
 decides who can sign in. `bun run setup:editor` walks through the one-time setup.
 
-The editor reads a site through its repository, so it needs only two things from
-one:
+The editor reads a site through its repository, so it needs only three things
+from one:
 
 - The content layout described in [Content pipeline](#content-pipeline).
+- Workers Builds, with previews on for branches (see
+  [Deployment](#deployment--cloudflare-workers-static-assets)).
 - `webpress.editor.json` at the root, which lists the files the editor may
   change, and the addresses that code serves rather than content (so that links
   to them don't look broken).

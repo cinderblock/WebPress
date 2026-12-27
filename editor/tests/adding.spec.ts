@@ -22,6 +22,11 @@ test("an event, from its address to its file", async ({ page, github }) => {
   await expect(page.getByRole("button", { name: "Fax" })).toHaveCount(0);
   await page.getByRole("button", { name: "Social" }).click();
   await expect(page.locator(".wiz__note")).toContainText("with food");
+  // Its words work too, not only the switch.
+  await page.getByText("Keep off the site", { exact: true }).click();
+  await expect(
+    page.getByRole("switch", { name: "Keep off the site" }),
+  ).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Create one-time event" }).click();
 
   const path = "content/events/2027/2027-05-01-summit-hike.md";
@@ -30,11 +35,11 @@ test("an event, from its address to its file", async ({ page, github }) => {
   expect(file).toContain("path: /event/2027-05-01-summit-hike\n");
   expect(file).toContain("The trailhead");
   expect(file).toMatch(/categories:\n\s+- Social\n/);
-  // On the branch that's live, it stays off the site until someone says.
   expect(file).toContain("draft: true\n");
   await expect(
     page.locator("#list").getByRole("button", { name: /Summit hike/ }),
   ).toContainText("off the site");
+  await expect(page.getByLabel("Place")).toHaveValue("The trailhead");
 });
 
 test("a page, under another one", async ({ page }) => {

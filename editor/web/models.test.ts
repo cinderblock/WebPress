@@ -93,9 +93,9 @@ describe("details", () => {
       ["tags", "list", false],
       ["order", "number", false],
       ["draft", "switch", false],
+      ["venue", "place", false],
       ["recurrence", "recurrence", false],
       ["id", "readonly", true],
-      ["venue", "readonly", true],
     ]);
   });
 
@@ -120,6 +120,13 @@ describe("details", () => {
     });
     expect(change({ order: "" }).order).toBe(2);
     expect(change({ order: "-" }).order).toBe(2);
+  });
+
+  test("a place is a name, unless the file says more about it", () => {
+    expect(change({ venue: "Park" }).venue).toEqual({ name: "Park" });
+    expect(change({ venue: " " })).not.toHaveProperty("venue");
+    const full = { venue: { name: "Hall", city: "Paris" } };
+    expect(classify(full)[0].kind).toBe("readonly");
   });
 
   test("an event that stops repeating has no rule at all", () => {

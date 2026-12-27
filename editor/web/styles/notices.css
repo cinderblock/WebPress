@@ -10,11 +10,6 @@
   font-size: 0.9rem;
   line-height: 1.5;
 }
-.alarm code {
-  background: rgba(255, 255, 255, 0.18);
-  padding: 0 0.25em;
-  border-radius: 3px;
-}
 
 /* A question, or a problem that needs a choice. Takes the place of a dialog. */
 .ask {

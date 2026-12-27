@@ -90,7 +90,7 @@ export function RecurrenceField({
 
   return (
     <div className="rec">
-      <div className="rec__enable">
+      <label className="rec__enable">
         <Switch
           label="This event repeats"
           on={value !== null}
@@ -102,7 +102,7 @@ export function RecurrenceField({
           <b>This event repeats</b>
           {value && <em>: {describeRecurrence(value)}</em>}
         </span>
-      </div>
+      </label>
 
       {value && editable && (
         <Rule

@@ -239,6 +239,10 @@ async function stepGithubVars(): Promise<void> {
 
 async function stepAccessVars(): Promise<void> {
   const t = await readWrangler();
+  if (getVar(t, "CF_ACCESS_TEAM_DOMAIN") && getVar(t, "CF_ACCESS_AUD")) {
+    ok("Cloudflare Access vars set (CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD)");
+    return;
+  }
   todo(
     "Create the Cloudflare Access app (browser) — this is what gates the editor",
   );

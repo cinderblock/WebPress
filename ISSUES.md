@@ -14,10 +14,18 @@ Dates and times in the editor use `<input type="date">` and its relatives (`edit
 
 It matters because dates are most of what an event is, and the rest of the editor's controls are its own.
 
-## A venue can't be edited in the editor's form
+## A venue with an address can't be edited in the editor's form
 
-Frontmatter that holds more than one value, such as an event's `venue`, shows as read-only JSON under "More details". Changing it takes git.
+A venue that's only a name is a text field. One with an address or a city shows as read-only JSON under "More details", and changing it takes git.
 
-To reproduce: open an event that has a venue.
+To reproduce: open the launch event in the starter content.
 
-It matters because the form for a new event asks for a place, and a typo in it can't be fixed there.
+It matters because events imported from WordPress have whole addresses.
+
+## Much of the screen goes to the repeat controls
+
+Opening an event that repeats shows all the controls for its dates, which leaves little room for its text on a laptop, and puts it a long way down on a phone.
+
+To reproduce: open a repeating event in a window 720 pixels tall.
+
+It matters because the text is what people edit most.
