@@ -12,13 +12,12 @@ virtualUrl: https://meet.jit.si/webpress-community-call
 organizer: WebPress Maintainers
 categories:
   - Community
-repeats:
-  freq: weekly
-  interval: 1
+recurrence:
+  rrule: FREQ=WEEKLY;BYDAY=WE
 ---
 
 A weekly video call for users and contributors: bring questions about setting up a site, migrating from WordPress, or the editing workflow, and hear what is landing next.
 
 New folks are always welcome — no preparation needed. If you have a site to show or a problem to debug, we do those live.
 
-This event is also a demo of WebPress recurring events: it is a single Markdown file with a `repeats:` block, expanded into dated instances at build time. See [Content Model](/docs/content-model) for how that works.
+This event is also a demo of WebPress recurring events: it is a single Markdown file with a `recurrence:` block, expanded into dated instances at build time. See [Content Model](/docs/content-model) for how that works.

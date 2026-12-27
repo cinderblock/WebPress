@@ -8,7 +8,8 @@
  *
  *   ~site/...   the site's root, e.g. ~site/content/generated/pages.json
  *   ~/...       the site's theme, app/. The bundled plugins use
- *               ~/components/Prose, ~/lib/format, and ~/lib/useNow.
+ *               ~/components/Prose, ~/lib/format, ~/lib/site, and
+ *               ~/lib/useNow.
  *
  * JavaScript, unlike the rest: Node loads it straight from vite.config.ts.
  */

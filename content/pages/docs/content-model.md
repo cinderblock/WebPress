@@ -32,17 +32,18 @@ Content migrated from WordPress keeps its original numeric `id` and URL `path`, 
 
 ## Recurring events
 
-A recurring series is **one file**, not hundreds of pre-generated instances. Add a `repeats:` block:
+A recurring series is **one file**, not hundreds of pre-generated instances. Add a `recurrence:` block with an iCalendar rule:
 
 ```yaml
-repeats:
-  freq: weekly      # weekly | monthly
-  interval: 1       # weekly only: 2 = biweekly, anchored on `start`
-  byday: 3SA        # monthly only: nth weekday; -1SU = last Sunday
-  until: '2027-01-01'  # optional series end (inclusive)
+recurrence:
+  rrule: FREQ=MONTHLY;BYDAY=3SA   # the third Saturday of every month
+  exdate: ['2026-12-19']          # optional: dates that don't happen
+  rdate: ['2026-12-12']           # optional: extra dates, e.g. where one moved to
 ```
 
-The `start` date is the series anchor (its weekday and time-of-day carry to every instance). At build time the series expands into dated instances over a rolling 180-day window; the scheduled daily rebuild keeps the window moving. Each instance gets the series path plus its date, e.g. `/event/community-call/2026-07-29`.
+Rules can be weekly (`FREQ=WEEKLY;BYDAY=TU,TH`, or `FREQ=WEEKLY;INTERVAL=2;BYDAY=MO` for every other Monday) or monthly by weekday (`FREQ=MONTHLY;BYDAY=2TH,4TH`, or `-1SU` for the last Sunday). Add `UNTIL=20270101` to end the series. A rule of any other kind stops the build.
+
+The `start` date is the series anchor (its time of day carries to every instance). At build time the series expands into dated instances over a rolling 180-day window; the scheduled daily rebuild keeps the window moving. Each instance gets the series path plus its date, e.g. `/event/community-call/2026-07-29`, and the series path itself shows the next date.
 
 ## Generated artifacts
 

@@ -30,4 +30,4 @@ On the agenda:
 
 No RSVP needed. The venue is wheelchair accessible; the nearest transit stop is a block away.
 
-*This one-off event is the counterpart to the recurring [community call](/event/community-call): a plain event file with a fixed `start` and `end` and no `repeats:` block.*
+*This one-off event is the counterpart to the recurring [community call](/event/community-call): a plain event file with a fixed `start` and `end` and no `recurrence:` block.*

@@ -27,7 +27,8 @@
       "types": "./vite.d.ts",
       "default": "./vite.js"
     },
-    "./plugins/*": "./plugins/*/index.ts"
+    "./plugins/*": "./plugins/*/index.ts",
+    "./plugins/events/recurrence": "./plugins/events/recurrence.ts"
   },
   "dependencies": {
     "gray-matter": "^4.0.3",
@@ -41,7 +42,8 @@
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
-    "@types/hast": "^3.0.5"
+    "@types/hast": "^3.0.5",
+    "rrule": "^2.8.1"
   },
   "peerDependencies": {
     "@react-router/dev": "^8.5.4",

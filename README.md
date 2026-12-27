@@ -22,7 +22,7 @@ is overkill. WebPress flips the model:
   prerendered URLs, and home-page section; remove one and it takes them all
   with it. See [Plugins](#plugins).
 - **Events without an events plugin's worth of tables** — recurring series are
-  ONE file with a `repeats:` rule, expanded into dated instances at build.
+  ONE file with a `recurrence:` rule, expanded into dated instances at build.
 - **WordPress migration built in** — a one-shot importer pulls pages, posts,
   and events (The Events Calendar supported) out of the WP REST API and
   preserves the old URLs.
@@ -38,7 +38,7 @@ growth):
 ```
 content/
   posts/<year>/<date>-<slug>.md      # bucketed by publish year
-  events/<slug>.md                   # RECURRING series (repeats: rule, expanded at build)
+  events/<slug>.md                   # RECURRING series (recurrence: rule, expanded at build)
   events/<year>/<slug>-<date>.md     # one-off instances, bucketed by year
   pages/<url-path>.md                # mirrors the page URL path
   config/*.json                      # site identity, nav, socials, style rules

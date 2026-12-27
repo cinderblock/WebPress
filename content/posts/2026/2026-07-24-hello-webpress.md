@@ -22,7 +22,7 @@ Most organizational websites are pages, a blog, and a calendar. They change a fe
 WebPress bets the other way:
 
 * **Prerender everything.** The whole site is built ahead of time and served from the CDN edge. Fast by default, nothing to hack, and it fits in Cloudflare's free tier.
-* **Content is Markdown in git.** One file per page, post, or event. History, review, and rollback are just git. Recurring events are one file with a `repeats:` block, not hundreds of generated copies.
+* **Content is Markdown in git.** One file per page, post, or event. History, review, and rollback are just git. Recurring events are one file with a `recurrence:` block, not hundreds of generated copies.
 * **Everyone can edit.** An in-browser WYSIWYG editor turns visual edits into commits on a draft branch, with a live preview and a pull request at the end. Git users skip the middleman.
 * **WordPress migration built in.** Point the migration tool at an existing site and it converts every page, post, and event — The Events Calendar included — into Markdown files, preserving URLs.
 

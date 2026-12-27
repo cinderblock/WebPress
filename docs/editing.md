@@ -51,8 +51,8 @@ Style rules (preferred spellings, inclusive language, …) live in
 editor auto-fixes what it can on every save and warns about the rest;
 git users run `bun run lint:content` (`--fix` to apply).
 
-Recurring events are ONE file with a `repeats:` rule (see
-`scripts/expand-recurring.ts`); don't create per-date copies.
+Recurring events are ONE file with a `recurrence:` rule (see
+`webpress/plugins/events/recurrence.ts`); don't create per-date copies.
 
 ## Merge rights
 

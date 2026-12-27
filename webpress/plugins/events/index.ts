@@ -1,8 +1,8 @@
 /**
  * Events — a calendar without a plugin's worth of database tables.
  *
- * A recurring series is ONE file with a `repeats:` rule (see
- * expand-recurring.ts); the build expands it into dated instances over a
+ * A recurring series is ONE file with a `recurrence:` rule (see
+ * series.ts); the build expands it into dated instances over a
  * rolling window, so a daily rebuild keeps the calendar moving forward
  * instead of pre-generating hundreds of rows.
  *
@@ -13,7 +13,7 @@
 
 import { filesNextTo } from "../../config";
 import type { WebPressPlugin } from "../../types";
-import { expandSeries } from "./expand-recurring";
+import { expandSeries } from "./series";
 import type { EventFull, EventSlim, Venue } from "./types";
 
 const here = filesNextTo(import.meta.url);
@@ -53,6 +53,7 @@ export function events(options: EventsOptions = {}): WebPressPlugin {
             return {
               id: d.id as number | string,
               path: d.path as string,
+              series: (d.series as string) ?? null,
               title: d.title as string,
               start: d.start as string,
               end: d.end as string,
@@ -100,8 +101,11 @@ export function events(options: EventsOptions = {}): WebPressPlugin {
           };
         },
 
+        // A series' own address shows its next date (see getEvent).
         paths: (records: EventFull[], ctx) =>
-          upcomingOf(records, ctx.today).map((e) => ({ path: e.path })),
+          upcomingOf(records, ctx.today)
+            .flatMap((e) => (e.series ? [e.path, e.series] : [e.path]))
+            .map((path) => ({ path })),
       },
     ],
 

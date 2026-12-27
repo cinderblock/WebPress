@@ -14,7 +14,12 @@ import type { EventFull, EventSlim } from "./types";
 export const upcomingEvents = eventsUpcomingData as EventSlim[];
 export const eventsFull = eventsFullData as EventFull[];
 
+/** The event at this address. For a series' own address, its next date. */
 export function getEvent(pathname: string): EventFull | undefined {
   const want = canonicalPath(pathname);
-  return eventsFull.find((e) => e.path === want);
+  return (
+    eventsFull.find((e) => e.path === want) ??
+    // Soonest first: the build sorts them.
+    eventsFull.find((e) => e.series === want)
+  );
 }

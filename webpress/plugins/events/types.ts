@@ -10,6 +10,8 @@ export interface EventFull {
   /** The WordPress post id; "<id>-<date>" for an instance of a series. */
   id: number | string;
   path: string;
+  /** For an instance of a series, the series' own path. */
+  series: string | null;
   title: string;
   start: string;
   end: string;
