@@ -297,7 +297,9 @@ A custom domain isn't in `wrangler.jsonc`: the
    `url` from `content/config/site.json` (canonical links always use `url`).
 
 5. Push a commit to `master`. Connecting doesn't start a build; the next push
-   does.
+   does. If a push starts no build, give Cloudflare's GitHub app access to the
+   repo, under **Configure** at https://github.com/settings/installations, and
+   push again.
 
 Deleting a branch on GitHub deletes its Preview. The editor is a separate
 Worker with its own setup; see [The editor](#the-editor).
