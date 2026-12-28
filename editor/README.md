@@ -95,8 +95,8 @@ If the editor has a domain of its own, turn off its workers.dev address, and set
 2. Create the database with `bunx wrangler d1 create webpress-edit`, and put its id
    in the config.
 3. Create a GitHub App with read and write access to Contents and Pull requests.
-   Put its id in `GH_APP_ID`, and install it on the sites' repositories, and only
-   those. The number at the end of the installation's address on GitHub is what
+   Put its Client ID in `GH_APP_ID` (the App ID works too), and install it on the
+   sites' repositories, and only those. The number at the end of the installation's address on GitHub is what
    `--installation` takes below.
 4. Deploy with `bun run deploy:shared`, which also brings the database up to date.
 5. Set the two secrets. `GH_PRIVATE_KEY` is the App's key, converted from the form
