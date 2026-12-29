@@ -2,7 +2,7 @@
 
 import type { EventCategory } from "../src/api";
 import type { ItemMeta } from "../src/content/meta";
-import type { NewItemInput } from "../src/content/new-item";
+import type { NewItemInput, NewKind } from "../src/content/new-item";
 import type { Finding } from "../src/content/style";
 import type { BranchDetail, ChangedFile } from "../src/git/github";
 import type { Review } from "../src/publish";
@@ -43,6 +43,8 @@ export interface Listing {
   timezone: string;
   nav: NavItem[];
   categories: EventCategory[];
+  /** What can be added: the site may have no posts or events. */
+  kinds: NewKind[];
 }
 
 /** An open file. Settings files are edited as text, and never as Markdown. */

@@ -19,6 +19,9 @@ export function slugify(input: string): string {
 export const pagePath = (input: string) =>
   input.split("/").map(slugify).filter(Boolean).join("/");
 
+/** The home page's file, on a site that keeps its home page in content. */
+export const HOME_PATH = "content/pages/index.md";
+
 /**
  * The address a content file's NAME suggests.
  *
@@ -29,6 +32,8 @@ export const pagePath = (input: string) =>
  * back to the frontmatter.
  */
 export function urlForContentPath(path: string): string | null {
+  if (path === HOME_PATH) return "/";
+
   const page = path.match(/^content\/pages\/(.+)\.md$/);
   if (page) return `/${page[1]}`;
 

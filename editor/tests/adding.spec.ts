@@ -1,7 +1,7 @@
 /** Adding pages, posts, and events. */
 
 import type { Page } from "@playwright/test";
-import { DRAFT, expect, test } from "./harness";
+import { DRAFT, expect, openFile, save, test } from "./harness";
 
 async function start(page: Page, kind: string) {
   await page.getByRole("button", { name: "+ New" }).click();
@@ -88,4 +88,43 @@ test("something already there isn't replaced", async ({ page, github }) => {
   await expect(page.locator(".wiz").getByRole("alert")).toBeVisible();
   await expect(page.getByLabel("Title")).toHaveValue("Chess");
   expect(github.branches.has(DRAFT)).toBe(false);
+});
+
+test.describe("on a site with only pages", () => {
+  test.use({
+    files: {
+      "webpress.editor.json": JSON.stringify({
+        editable: ["content/pages/**/*.md"],
+      }),
+      "content/config/site.json": JSON.stringify({ name: "Jane" }),
+      "content/pages/index.md":
+        "---\nid: 1\nslug: index\npath: /\ntitle: Jane\ntagline: Hello.\n---\n\nHi.\n",
+      "content/pages/about.md":
+        "---\nid: 2\nslug: about\npath: /about\ntitle: About\n---\n\nMe.\n",
+    },
+  });
+
+  test("offers only pages, and not under the home page", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "+ New" }).click();
+    await expect(page.locator(".wiz__kinds b")).toHaveText(["Page"]);
+    await page.getByRole("button", { name: /^Page/ }).click();
+    await page.getByRole("button", { name: "Under" }).click();
+    await expect(page.getByRole("option")).toHaveText(["Top level", "/about"]);
+  });
+
+  test("the home page can be edited, and keeps its address", async ({
+    page,
+    github,
+  }) => {
+    await openFile(page, "Jane");
+    await expect(
+      page.getByRole("button", { name: "Change address" }),
+    ).toHaveCount(0);
+    await page.getByLabel("Tagline").fill("Hello, you.");
+    await save(page);
+    const file = github.files(DRAFT)["content/pages/index.md"];
+    expect(file).toContain("path: /\n");
+    expect(file).toContain("tagline: 'Hello, you.'\n");
+  });
 });

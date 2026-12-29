@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { urlForContentPath } from "../src/content/urls";
+import { HOME_PATH, urlForContentPath } from "../src/content/urls";
 import {
   getInvite,
   getMe,
@@ -607,7 +607,10 @@ function SiteEditor({
         : [`Add to ${base}`, "Adding…"];
   const { item } = open ?? {};
   const frontmatter = item?.kind === "markdown" ? item.frontmatter : null;
-  const canMove = item ? urlForContentPath(item.path) !== null : false;
+  const canMove =
+    item !== undefined &&
+    item.path !== HOME_PATH &&
+    urlForContentPath(item.path) !== null;
 
   return (
     <>

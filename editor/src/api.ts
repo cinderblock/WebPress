@@ -10,10 +10,12 @@ import { lintText, type StyleRule } from "webpress/lint";
 import { checkLinks } from "./content/links";
 import { readMeta, type ItemMeta } from "./content/meta";
 import {
+  EXAMPLE_PATHS,
   InvalidNewItem,
   planNewItem,
   planRename,
   type NewItemInput,
+  type NewKind,
 } from "./content/new-item";
 import { moveRedirects, REDIRECTS_PATH } from "./content/redirects";
 import { parseMarkdown, serializeMarkdown } from "./content/serialize";
@@ -268,6 +270,9 @@ const reads: Record<string, Action> = {
       timezone: site.timezone,
       nav: nav ?? [],
       categories: categories ?? [],
+      kinds: (Object.keys(EXAMPLE_PATHS) as NewKind[]).filter((kind) =>
+        isEditable(EXAMPLE_PATHS[kind], settings),
+      ),
     };
   },
 

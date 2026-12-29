@@ -49,6 +49,7 @@ const LABELS: Record<string, string> = {
   path: "Address",
   slug: "Short name",
   start: "Starts",
+  tagline: "Tagline",
   tags: "Tags",
   timezone: "Time zone",
   venue: "Place",

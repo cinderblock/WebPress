@@ -13,6 +13,7 @@ import {
   type NewItemInput,
   type NewKind,
 } from "../src/content/new-item";
+import { HOME_PATH } from "../src/content/urls";
 import type { Listing, SiteApi } from "./api";
 import { Segmented, Switch } from "./controls";
 import { todayIn } from "./dates";
@@ -98,7 +99,7 @@ export function Wizard({
     () => [
       { value: "", label: "Top level" },
       ...listing.items
-        .filter((p) => p.startsWith("content/pages/"))
+        .filter((p) => p.startsWith("content/pages/") && p !== HOME_PATH)
         .map((p) => p.slice("content/pages/".length, -".md".length))
         .map((p) => ({ value: p, label: `/${p}` })),
     ],
@@ -119,13 +120,14 @@ export function Wizard({
     }
   }
 
+  const kinds = KINDS.filter((k) => listing.kinds.includes(k.kind));
   const chosen = KINDS.find((k) => k.kind === kind);
   if (!chosen)
     return (
       <div className="wiz">
         <h2>What are you adding?</h2>
         <ul className="wiz__kinds">
-          {KINDS.map((k) => (
+          {kinds.map((k) => (
             <li key={k.kind}>
               <button type="button" onClick={() => setKind(k.kind)}>
                 <span className="wiz__icon" aria-hidden="true">

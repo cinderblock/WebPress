@@ -15,7 +15,7 @@
  * The browser runs this too, to show an address before anything is created.
  */
 
-import { pagePath, slugify } from "./urls";
+import { HOME_PATH, pagePath, slugify } from "./urls";
 
 export type NewKind = "page" | "post" | "event" | "series";
 
@@ -82,6 +82,14 @@ function timeOf(time: string | undefined, name: string): string {
   return time!;
 }
 
+/** Where each kind goes, to tell which ones a site's `editable` allows. */
+export const EXAMPLE_PATHS: Record<NewKind, string> = {
+  page: "content/pages/a.md",
+  post: "content/posts/2026/2026-01-01-a.md",
+  event: "content/events/2026/2026-01-01-a.md",
+  series: "content/events/a.md",
+};
+
 export function planNewItem(
   input: NewItemInput,
   { timezone }: { timezone: string },
@@ -106,6 +114,10 @@ export function planNewItem(
     case "page": {
       const parent = pagePath(input.parent ?? "");
       const rel = parent ? `${parent}/${stem}` : stem;
+      if (`content/pages/${rel}.md` === HOME_PATH)
+        throw new InvalidNewItem(
+          "That name is the home page's. Choose another title.",
+        );
       return {
         path: `content/pages/${rel}.md`,
         url: `/${rel}`,
@@ -185,6 +197,8 @@ export function planRename(
   oldPath: string,
   wanted: string,
 ): { path: string; url: string; slug: string } {
+  if (oldPath === HOME_PATH)
+    throw new InvalidNewItem("The home page's address can't be changed.");
   const slug = slugify(wanted);
   if (!slug)
     throw new InvalidNewItem(

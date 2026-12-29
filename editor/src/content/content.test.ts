@@ -73,6 +73,7 @@ describe("urls", () => {
         "content/events/2026/2026-05-01-picnic.md",
         "content/events/call.md",
         "content/config/site.json",
+        "content/pages/index.md",
       ].map(urlForContentPath),
     ).toEqual([
       "/docs/editing",
@@ -80,6 +81,7 @@ describe("urls", () => {
       "/event/2026-05-01-picnic",
       "/event/call",
       null,
+      "/",
     ]);
     expect(isSeriesPath("content/events/call.md")).toBe(true);
     expect(isSeriesPath("content/events/2026/x.md")).toBe(false);
@@ -198,6 +200,9 @@ describe("planRename", () => {
     expect(() => planRename("content/pages/a.md", " ")).toThrow("new address");
     expect(() => planRename("content/config/site.json", "x")).toThrow(
       "can't be changed",
+    );
+    expect(() => planRename("content/pages/index.md", "x")).toThrow(
+      "home page's address",
     );
   });
 });
